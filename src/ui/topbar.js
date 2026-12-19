@@ -15,7 +15,7 @@ export function renderTopbar(activeRoute) {
   header.className = 'topbar';
 
   const tabsHtml = isRobotArea
-    ? `<span class="badge or">Khu robot dò line · Bản sau</span>`
+    ? `<span class="badge ok">Lập trình &amp; Mô phỏng sa bàn</span>`
     : DRONE_ROOMS.map((room) => {
         const done = isRoomDone(room.id);
         const unlocked = isRoomUnlocked(room.id);

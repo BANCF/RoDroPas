@@ -4,6 +4,7 @@ import { renderSafetyBanner } from './ui/safetyBanner.js';
 import { renderHomePage } from './pages/home.js';
 import { renderComingSoonPage } from './pages/comingSoon.js';
 import { mountFlightRoom } from './pages/flightRoom.js';
+import { mountRobotRoom } from './pages/robotRoom.js';
 import { isRoomUnlocked, subscribe } from './state/progress.js';
 
 const app = document.getElementById('app');
@@ -96,19 +97,7 @@ function renderRoute() {
   } else if (route === 'phong-bay') {
     cleanupCurrentPage = mountFlightRoom(app);
   } else if (route === 'robot') {
-    app.appendChild(renderSafetyBanner('bar'));
-    app.appendChild(
-      renderComingSoonPage({
-        badge: 'Khu Robot · D12–D16',
-        title: 'Khu robot dò line (sẽ làm sau)',
-        desc: 'Khu lập trình khối kéo thả và mô phỏng sa bàn cho các đội robot (FAnRoC) sẽ được làm sau khu drone.',
-        items: [
-          'Trình soạn khối Blockly kiểu zelos bằng tiếng Việt có dấu.',
-          'Robot mô phỏng 2 bánh, 5 kênh cảm biến xám và siêu âm.',
-          'Trình sửa sa bàn cho thầy tự tải ảnh và đặt điểm xuất phát/vật cản.',
-        ],
-      })
-    );
+    cleanupCurrentPage = mountRobotRoom(app);
   }
 }
 
