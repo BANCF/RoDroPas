@@ -6,6 +6,7 @@ import { renderComingSoonPage } from './pages/comingSoon.js';
 import { mountFlightRoom } from './pages/flightRoom.js';
 import { mountRobotRoom } from './pages/robotRoom.js';
 import { mountPartsRoom } from './pages/partsRoom.js';
+import { mountAssemblyRoom } from './pages/assemblyRoom.js';
 import { isRoomUnlocked, subscribe } from './state/progress.js';
 
 const app = document.getElementById('app');
@@ -57,18 +58,7 @@ function renderRoute() {
     cleanupCurrentPage = mountPartsRoom(app);
   } else if (route === 'lap-rap') {
     app.appendChild(renderSafetyBanner('bar'));
-    app.appendChild(
-      renderComingSoonPage({
-        badge: 'Bản 2 · D05–D06',
-        title: 'Xưởng lắp ráp (sắp mở)',
-        desc: 'Xưởng lắp ráp 10 bước kéo thả linh kiện và nối dây vào chân ESP32 sẽ được triển khai ở mã việc D05 và D06.',
-        items: [
-          'Chế độ Theo hướng dẫn: sai thì báo ngay, không cho qua bước.',
-          'Chế độ Lắp tự do: đem drone lắp sai sang Phòng bay để thấy hậu quả.',
-          'Thanh cân tự cộng khối lượng và cảnh báo đỏ khi quá 80 g.',
-        ],
-      })
-    );
+    cleanupCurrentPage = mountAssemblyRoom(app);
   } else if (route === 'kiem-tra') {
     app.appendChild(renderSafetyBanner('bar'));
     app.appendChild(
