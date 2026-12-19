@@ -4,6 +4,7 @@ import { createDronePhysics } from '../sim/dronePhysics.js';
 import { createInputManager } from '../sim/inputManager.js';
 import { createMissionEngine, AVAILABLE_MISSIONS } from '../sim/missionEngine.js';
 import { createFlightScene } from '../three/flightScene.js';
+import { createFlightSceneFallback } from '../three/flightSceneFallback.js';
 import { createGamepadModal } from '../ui/gamepadModal.js';
 
 function formatClock(sec) {
@@ -79,6 +80,7 @@ export function mountFlightRoom(container) {
       <div class="label-cap">Điều khiển bằng</div>
       <div style="font-size:13.5px;font-weight:700;margin-top:2px;" id="hud-source">⌨ Bàn phím</div>
       <div style="font-size:12px;color:var(--gr);font-weight:600;margin:2px 0 8px;" id="hud-signal">● Đang nhận tín hiệu</div>
+      <div id="hud-render-mode" style="display:none;font-size:11px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:4px 7px;margin-bottom:8px;" title="Để dùng WebGL 3D, vào Cài đặt Chrome/Edge -> Hệ thống -> Bật 'Dùng tăng tốc phần cứng' rồi khởi động lại trình duyệt.">Chế độ nhẹ (không WebGL)</div>
       <button type="button" class="btn g sm" id="btn-gp-modal" style="width:100%;">🎮 Chỉnh tay cầm game</button>
     </div>
 
@@ -118,12 +120,10 @@ export function mountFlightRoom(container) {
 
   try {
     sceneCtrl = createFlightScene(canvasHost, { lowGraphics: getState().lowGraphics });
-  } catch (err) {
-    canvasHost.innerHTML = `<div class="card" style="max-width:480px;margin:100px auto;padding:24px;text-align:center;">
-      <h3 style="margin-top:0;">Không mở được đồ họa 3D (WebGL)</h3>
-      <p style="color:var(--mute);">Hãy mở bằng Chrome hoặc Edge mới nhất trên máy tính.</p>
-      <small style="color:var(--mute);">${err.message || ''}</small>
-    </div>`;
+  } catch {
+    sceneCtrl = createFlightSceneFallback(canvasHost, { lowGraphics: getState().lowGraphics });
+    const modeNote = root.querySelector('#hud-render-mode');
+    if (modeNote) modeNote.style.display = 'block';
   }
 
   let paused = false;

@@ -11,10 +11,21 @@ const MAX_TRAIL_POINTS = 180;
 export function createFlightScene(container, { lowGraphics = false } = {}) {
   let isLow = Boolean(lowGraphics);
 
-  const renderer = new T.WebGLRenderer({
-    antialias: !isLow,
-    powerPreference: isLow ? 'low-power' : 'default',
-  });
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({
+      antialias: !isLow,
+      powerPreference: isLow ? 'low-power' : 'default',
+      failIfMajorPerformanceCaveat: false,
+    });
+  } catch {
+    renderer = new T.WebGLRenderer({
+      antialias: false,
+      stencil: false,
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: false,
+    });
+  }
   renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
   renderer.shadowMap.enabled = !isLow;
@@ -405,5 +416,6 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     render,
     resize,
     dispose,
+    isFallback: false,
   };
 }
