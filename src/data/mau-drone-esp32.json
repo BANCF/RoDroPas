@@ -1,0 +1,190 @@
+{
+  "ghiChu": "Tổng hợp khoa học 6 mẫu drone thực tế có thể lắp với họ vi điều khiển ESP32 (ESP32, ESP32-S2, ESP32-S3, ESP32-S3-CAM). Số liệu khối lượng/lực nâng mang tính tham khảo học tập (ước tính).",
+  "mauDrone": [
+    {
+      "id": "pascal-1s",
+      "ten": "Mini Drone Chổi than 1S — Mẫu chuẩn lớp Pascal",
+      "doKho": "Cơ bản",
+      "moiTruong": "Trong nhà / sân kín gió",
+      "chip": "ESP32 DevKit V1 (30 chân)",
+      "dongCo": "4× 8520 chổi than 3,7 V + 4× MOSFET AO3400A + diode SS14 + 10 kΩ",
+      "camBien": "MPU6050 (GY-521) — I2C",
+      "pin": "LiPo 1S 3,7 V 850 mAh + mạch tăng áp 5 V + tụ 470 µF",
+      "song": "ESP-NOW (tay cầm ESP32 tự làm)",
+      "firmware": "ESP-FC",
+      "khoiLuongG": 77.5,
+      "lucDayG": 140,
+      "thoiGianBayPhut": 3,
+      "tinhNang": ["Tự cân bằng (ANGLE)", "Rẻ, dễ hàn", "Phù hợp lớp 6–9 học lắp ráp từ đầu"],
+      "nhuocDiem": "Không tự giữ độ cao / vị trí, gió nhẹ dễ bị trôi, động cơ chổi than mau mòn.",
+      "anToan": "Bắt buộc 4 vòng bảo vệ cánh (2 vòng trước màu cam), pin phồng phải bỏ ngay.",
+      "noiChan": [
+        { "boPhan": "Động cơ 1 (Sau phải, CW, cánh A)", "chan": "GPIO 27 → chân G MOSFET 1", "giaoTiep": "PWM" },
+        { "boPhan": "Động cơ 2 (Trước phải, CCW, cánh B)", "chan": "GPIO 25 → chân G MOSFET 2", "giaoTiep": "PWM" },
+        { "boPhan": "Động cơ 3 (Sau trái, CCW, cánh B)", "chan": "GPIO 4 → chân G MOSFET 3", "giaoTiep": "PWM" },
+        { "boPhan": "Động cơ 4 (Trước trái, CW, cánh A)", "chan": "GPIO 12 → chân G MOSFET 4", "giaoTiep": "PWM" },
+        { "boPhan": "MPU6050 (SDA / SCL)", "chan": "GPIO 21 / GPIO 22 (nguồn 3V3)", "giaoTiep": "I2C" },
+        { "boPhan": "Mạch tăng áp 5 V + tụ 470 µF", "chan": "VIN / GND của ESP32", "giaoTiep": "Nguồn" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-devkit", "dongCo": "brushed-8520", "camBien": ["mpu6050"], "pinNguon": "lipo-1s-850", "song": "esp-now" }
+    },
+    {
+      "id": "esp-drone-mini",
+      "ten": "Siêu nhẹ ESP-Drone (Bay trong phòng)",
+      "doKho": "Cơ bản",
+      "moiTruong": "Trong phòng nhỏ",
+      "chip": "ESP32-S2 Mini / ESP32-S3 Mini",
+      "dongCo": "4× 716 hoặc 720 chổi than + 4× MOSFET SI2300 + diode 1N4148",
+      "camBien": "MPU6050 (tùy chọn thêm khí áp BMP280)",
+      "pin": "LiPo 1S 3,7 V 350–450 mAh",
+      "song": "WiFi UDP (app điện thoại / tay cầm)",
+      "firmware": "ESP-Drone (Espressif)",
+      "khoiLuongG": 42,
+      "lucDayG": 85,
+      "thoiGianBayPhut": 5,
+      "tinhNang": ["Rất nhẹ, rơi ít hỏng", "USB gốc tiện nạp code", "Có thể thêm mạch giữ độ cao"],
+      "nhuocDiem": "Yếu, chỉ bay được trong phòng kín gió, khó gắn thêm camera.",
+      "anToan": "Cánh nhỏ 46–55 mm nhưng vẫn cần khung bảo vệ khi tập trong lớp.",
+      "noiChan": [
+        { "boPhan": "4 động cơ 716/720", "chan": "4 chân LEDC PWM → MOSFET SI2300", "giaoTiep": "PWM" },
+        { "boPhan": "MPU6050", "chan": "I2C (SDA/SCL + ngắt INT)", "giaoTiep": "I2C" },
+        { "boPhan": "BMP280 (tùy chọn)", "chan": "Dùng chung bus I2C (địa chỉ 0x76)", "giaoTiep": "I2C" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-s2-mini", "dongCo": "brushed-720", "camBien": ["mpu6050", "bmp280"], "pinNguon": "lipo-1s-400", "song": "wifi-udp" }
+    },
+    {
+      "id": "indoor-autonomous",
+      "ten": "Drone Giữ Vị Trí Trong Nhà (Laser + Quang lưu)",
+      "doKho": "Trung bình",
+      "moiTruong": "Phòng thí nghiệm / sân thi đấu 3×3 m",
+      "chip": "ESP32-S3 (2 nhân, có SIMD)",
+      "dongCo": "4× 8520 chổi than hoặc 0802 không chổi than 1S",
+      "camBien": "MPU6050/ICM-42688 + Laser ToF VL53L1X + Optical Flow PMW3901",
+      "pin": "LiPo 1S 850 mAh + mạch ổn áp 5 V / 3,3 V sạch",
+      "song": "ESP-NOW hoặc WiFi UDP (gửi lệnh lập trình)",
+      "firmware": "ESP-Drone / ESP-FC mở rộng",
+      "khoiLuongG": 78,
+      "lucDayG": 175,
+      "thoiGianBayPhut": 4,
+      "tinhNang": ["Tự giữ độ cao cực chuẩn (Laser ToF)", "Chống trôi ngang không cần GPS (Optical Flow)", "Rất hợp thi lập trình bay tự động trong nhà"],
+      "nhuocDiem": "Khó đọc đúng trên sàn bóng loáng hoặc tối; cần hiểu cả I2C và SPI.",
+      "anToan": "Cảm biến laser hồng ngoại an toàn mắt (Class 1), luôn gắn vòng bảo vệ.",
+      "noiChan": [
+        { "boPhan": "MPU6050 / VL53L1X", "chan": "Dùng chung I2C: SDA=GPIO 8, SCL=GPIO 9", "giaoTiep": "I2C" },
+        { "boPhan": "PMW3901 (Optical Flow)", "chan": "SPI: SCK/MOSI/MISO/CS", "giaoTiep": "SPI" },
+        { "boPhan": "4 động cơ", "chan": "4 chân PWM/DShot", "giaoTiep": "PWM/DShot" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-s3", "dongCo": "brushless-0802", "camBien": ["mpu6050", "vl53l1x", "pmw3901"], "pinNguon": "lipo-1s-850", "song": "esp-now" }
+    },
+    {
+      "id": "micro-whoop-2s",
+      "ten": "Micro Whoop Không Chổi Than 2S (Brushless)",
+      "doKho": "Nâng cao",
+      "moiTruong": "Trong nhà rộng / sân trường ít gió",
+      "chip": "ESP32-S3 (chạy ESP-FC)",
+      "dongCo": "4× 1103 Brushless + ESC 4-in-1 15A (giao thức số DShot300)",
+      "camBien": "ICM-42688P (SPI nhanh 4 kHz) + BMP280",
+      "pin": "LiPo 2S 7,4 V 650 mAh + BEC 5 V cấp cho ESP32",
+      "song": "ELRS / CRSF (tay cầm thi đấu tầm xa)",
+      "firmware": "ESP-FC (cấu hình bằng Betaflight Configurator)",
+      "khoiLuongG": 135,
+      "lucDayG": 420,
+      "thoiGianBayPhut": 5,
+      "tinhNang": ["Rất khỏe (tỉ lệ đẩy/nặng > 3×)", "Động cơ bền, không mòn chổi than", "Phanh động cơ cực nhanh nhờ DShot"],
+      "nhuocDiem": "Giá cao hơn, nguy hiểm hơn nếu không có vòng bảo vệ, cần biết hàn điện tử tốt.",
+      "anToan": "KHÔNG gắn cánh khi nối máy tính. Dùng pin 2S có túi chống cháy.",
+      "noiChan": [
+        { "boPhan": "ESC 4-in-1 (M1–M4)", "chan": "4 chân GPIO số DShot300", "giaoTiep": "DShot300" },
+        { "boPhan": "ICM-42688P (IMU)", "chan": "Bus SPI riêng tốc độ cao", "giaoTiep": "SPI" },
+        { "boPhan": "BMP280 (khí áp)", "chan": "I2C (SDA/SCL)", "giaoTiep": "I2C" },
+        { "boPhan": "Thu sóng ELRS", "chan": "UART TX/RX (CRSF)", "giaoTiep": "UART" },
+        { "boPhan": "Nguồn BEC 5 V", "chan": "Hạ từ pin 2S (7,4 V) xuống 5 V", "giaoTiep": "Nguồn" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-s3", "dongCo": "brushless-1103", "camBien": ["icm42688", "bmp280"], "pinNguon": "lipo-2s-650", "song": "elrs-crsf" }
+    },
+    {
+      "id": "outdoor-gps",
+      "ten": "Drone Ngoài Trời Khí Áp & GPS (Tự quay về nhà)",
+      "doKho": "Nâng cao",
+      "moiTruong": "Ngoài trời thoáng, có thầy giám sát",
+      "chip": "ESP32 / ESP32-S3",
+      "dongCo": "4× 2204 Brushless + 4× ESC 20A",
+      "camBien": "MPU6050/ICM-42688 + BMP280 + la bàn QMC5883 + GPS u-blox M10",
+      "pin": "LiPo 3S 11,1 V 2200 mAh + PDB có BEC 5 V",
+      "song": "ELRS / CRSF (tầm xa ổn định)",
+      "firmware": "ESP-FC / madflight",
+      "khoiLuongG": 650,
+      "lucDayG": 1600,
+      "thoiGianBayPhut": 12,
+      "tinhNang": ["Giữ vị trí bằng vệ tinh GPS", "Bay lâu (~12 phút)", "Có thể lập trình bay điểm / tự về nhà"],
+      "nhuocDiem": "Kích thước lớn, nguy hiểm nếu mất kiểm soát; bắt buộc bay ngoài trời cùng thầy.",
+      "anToan": "Chỉ dành cho câu lạc bộ nâng cao, kiểm tra vùng cấm bay trước khi thử.",
+      "noiChan": [
+        { "boPhan": "4 ESC 20A", "chan": "4 chân GPIO (DShot / PWM)", "giaoTiep": "DShot" },
+        { "boPhan": "GPS u-blox M10", "chan": "UART1 (TX/RX chéo)", "giaoTiep": "UART" },
+        { "boPhan": "IMU + BMP280 + QMC5883", "chan": "Bus I2C / SPI", "giaoTiep": "I2C/SPI" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-s3", "dongCo": "brushless-2204", "camBien": ["icm42688", "bmp280", "qmc5883", "gps-m10"], "pinNguon": "lipo-3s-2200", "song": "elrs-crsf" }
+    },
+    {
+      "id": "esp32-s3-cam-ai",
+      "ten": "Drone Camera FPV & AI Thị Giác",
+      "doKho": "Nâng cao",
+      "moiTruong": "Trong nhà rộng / sân thi đấu AI",
+      "chip": "ESP32-S3-CAM (tích hợp camera OV2640)",
+      "dongCo": "4× 1103 Brushless + ESC 4-in-1 15A",
+      "camBien": "ICM-42688 + Camera OV2640 (tùy chọn VL53L1X)",
+      "pin": "LiPo 2S 7,4 V 650 mAh + BEC 5 V lọc nhiễu tụ 470 µF",
+      "song": "ELRS điều khiển bay + WiFi truyền ảnh",
+      "firmware": "ESP-FC + tác vụ thị giác (QR / AprilTag)",
+      "khoiLuongG": 145,
+      "lucDayG": 380,
+      "thoiGianBayPhut": 4,
+      "tinhNang": ["Truyền hình ảnh FPV qua WiFi", "Nhận diện mã QR / AprilTag / màu sắc", "Hợp đề tài KHKT và thi AI"],
+      "nhuocDiem": "Camera ăn nhiều dòng điện và dễ nhiễu WiFi — cần nguồn 5 V thật sạch.",
+      "anToan": "Tách riêng kênh điều khiển bay (ELRS/ESP-NOW) khỏi WiFi truyền ảnh để tránh trễ.",
+      "noiChan": [
+        { "boPhan": "Camera OV2640", "chan": "Bus DVP tích hợp sẵn trên ESP32-S3-CAM", "giaoTiep": "DVP" },
+        { "boPhan": "ESC 4-in-1", "chan": "4 chân GPIO trống (DShot300)", "giaoTiep": "DShot300" },
+        { "boPhan": "ICM-42688 / VL53L1X", "chan": "I2C / SPI dùng chân mở rộng", "giaoTiep": "I2C/SPI" }
+      ],
+      "cauHinhPhuHop": { "boMach": "esp32-s3-cam", "dongCo": "brushless-1103", "camBien": ["icm42688", "ov2640"], "pinNguon": "lipo-2s-650", "song": "elrs-crsf" }
+    }
+  ],
+  "modules": {
+    "boMach": [
+      { "id": "esp32-devkit", "ten": "ESP32 DevKit V1 (30 chân)", "khoiLuongG": 9, "ghiChu": "2 nhân, rẻ, dễ cắm dây học tập" },
+      { "id": "esp32-s2-mini", "ten": "ESP32-S2 Mini", "khoiLuongG": 5, "ghiChu": "Siêu nhẹ, có USB gốc" },
+      { "id": "esp32-s3", "ten": "ESP32-S3 Dev/Mini", "khoiLuongG": 6, "ghiChu": "Khuyên dùng cho ESP-FC & AI" },
+      { "id": "esp32-s3-cam", "ten": "ESP32-S3-CAM", "khoiLuongG": 10, "ghiChu": "Tích hợp sẵn camera OV2640" }
+    ],
+    "dongCo": [
+      { "id": "brushed-720", "ten": "4× Chổi than 720 + MOSFET", "khoiLuongG": 14, "lucDayG": 85, "khungDayG": 12, "cell": 1 },
+      { "id": "brushed-8520", "ten": "4× Chổi than 8520 + MOSFET (mẫu Pascal)", "khoiLuongG": 24, "lucDayG": 140, "khungDayG": 21.5, "cell": 1 },
+      { "id": "brushless-0802", "ten": "4× Brushless 0802 + ESC 4-in-1 1S", "khoiLuongG": 20, "lucDayG": 195, "khungDayG": 20, "cell": 1 },
+      { "id": "brushless-1103", "ten": "4× Brushless 1103 + ESC 4-in-1 15A (2S)", "khoiLuongG": 42, "lucDayG": 420, "khungDayG": 45, "cell": 2 },
+      { "id": "brushless-2204", "ten": "4× Brushless 2204 + 4× ESC 20A (3S)", "khoiLuongG": 190, "lucDayG": 1600, "khungDayG": 220, "cell": 3 }
+    ],
+    "camBien": [
+      { "id": "mpu6050", "ten": "MPU6050 (IMU cơ bản)", "khoiLuongG": 2, "bus": "I2C", "batBuoc": true, "tinhNang": "Tự cân bằng ANGLE" },
+      { "id": "icm42688", "ten": "ICM-42688P (IMU tốc độ cao)", "khoiLuongG": 2, "bus": "SPI", "batBuoc": false, "tinhNang": "Cân bằng mượt, ít nhiễu rung" },
+      { "id": "bmp280", "ten": "BMP280 (Khí áp)", "khoiLuongG": 1.5, "bus": "I2C", "tinhNang": "Hỗ trợ giữ độ cao" },
+      { "id": "vl53l1x", "ten": "VL53L1X (Laser ToF đo cao)", "khoiLuongG": 2, "bus": "I2C", "tinhNang": "Giữ độ cao sát đất chính xác" },
+      { "id": "pmw3901", "ten": "PMW3901 (Quang lưu)", "khoiLuongG": 3, "bus": "SPI", "tinhNang": "Giữ vị trí ngang trong nhà" },
+      { "id": "qmc5883", "ten": "QMC5883 (La bàn)", "khoiLuongG": 1.5, "bus": "I2C", "tinhNang": "Biết hướng Bắc (bắt buộc cho GPS)" },
+      { "id": "gps-m10", "ten": "GPS u-blox M10", "khoiLuongG": 8, "bus": "UART", "tinhNang": "Giữ vị trí ngoài trời / RTH" },
+      { "id": "ov2640", "ten": "Camera OV2640 (FPV / AI)", "khoiLuongG": 4, "bus": "DVP", "tinhNang": "Truyền ảnh & nhận diện QR/AprilTag" }
+    ],
+    "pinNguon": [
+      { "id": "lipo-1s-400", "ten": "LiPo 1S 3,7 V 400 mAh + ổn áp", "khoiLuongG": 11, "cell": 1, "coBec5V": true },
+      { "id": "lipo-1s-850", "ten": "LiPo 1S 3,7 V 850 mAh + tăng áp 5 V + tụ 470 µF", "khoiLuongG": 21, "cell": 1, "coBec5V": true },
+      { "id": "lipo-2s-650", "ten": "LiPo 2S 7,4 V 650 mAh + BEC 5 V", "khoiLuongG": 38, "cell": 2, "coBec5V": true },
+      { "id": "lipo-3s-2200", "ten": "LiPo 3S 11,1 V 2200 mAh + PDB 5 V", "khoiLuongG": 195, "cell": 3, "coBec5V": true }
+    ],
+    "songDieuKhien": [
+      { "id": "esp-now", "ten": "ESP-NOW (tay cầm ESP32)", "khoiLuongG": 0, "ghiChu": "Tích hợp sẵn, độ trễ thấp" },
+      { "id": "wifi-udp", "ten": "WiFi UDP (điện thoại / máy tính)", "khoiLuongG": 0, "ghiChu": "Tiện bay thử nhanh trong phòng" },
+      { "id": "elrs-crsf", "ten": "ELRS / CRSF (mạch thu rời)", "khoiLuongG": 3, "ghiChu": "Tầm xa thi đấu chuyên nghiệp" }
+    ]
+  }
+}

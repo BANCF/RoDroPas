@@ -17,6 +17,8 @@ function createDefaultState() {
     lowGraphics: false,
     seenFlightGuide: false,
     flightMode: 'competition', // 'competition' (Mode 2 Giữ độ cao chuẩn Enjoy AI) | 'manual' (ANGLE thuần)
+    activeDroneSource: 'standard', // 'standard' | 'workshop' | 'custom-esp32'
+    selectedEsp32Config: null, // cấu hình module ESP32 tự phối từ Phòng linh kiện
     rooms: {
       linhKien: { done: false, passedParts: [] },
       lapRap: { done: false, currentStep: 1 },
@@ -117,6 +119,47 @@ export function setFlightMode(mode) {
   const next = mode === 'manual' ? 'manual' : 'competition';
   if (state.flightMode === next) return;
   state.flightMode = next;
+  emit();
+}
+
+export function isPartPassed(partId) {
+  return state.rooms.linhKien.passedParts.includes(partId);
+}
+
+export function markPartPassed(partId, totalParts = 8) {
+  const arr = state.rooms.linhKien.passedParts;
+  if (!arr.includes(partId)) {
+    arr.push(partId);
+  }
+  if (arr.length >= totalParts) {
+    state.rooms.linhKien.done = true;
+  }
+  emit();
+}
+
+export function setAssemblyDone(done = true) {
+  state.rooms.lapRap.done = Boolean(done);
+  emit();
+}
+
+export function setBenchTestPassed(testNum, totalTests = 4) {
+  const arr = state.rooms.kiemTra.passedTests;
+  if (!arr.includes(testNum)) {
+    arr.push(testNum);
+  }
+  if (arr.length >= totalTests) {
+    state.rooms.kiemTra.done = true;
+  }
+  emit();
+}
+
+export function setSelectedEsp32Config(cfg) {
+  state.selectedEsp32Config = cfg;
+  emit();
+}
+
+export function setActiveDroneSource(src) {
+  state.activeDroneSource = src;
   emit();
 }
 

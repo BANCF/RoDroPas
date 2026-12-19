@@ -5,6 +5,7 @@ import { renderHomePage } from './pages/home.js';
 import { renderComingSoonPage } from './pages/comingSoon.js';
 import { mountFlightRoom } from './pages/flightRoom.js';
 import { mountRobotRoom } from './pages/robotRoom.js';
+import { mountPartsRoom } from './pages/partsRoom.js';
 import { isRoomUnlocked, subscribe } from './state/progress.js';
 
 const app = document.getElementById('app');
@@ -53,18 +54,7 @@ function renderRoute() {
     app.appendChild(renderHomePage());
   } else if (route === 'linh-kien') {
     app.appendChild(renderSafetyBanner('bar'));
-    app.appendChild(
-      renderComingSoonPage({
-        badge: 'Bản 2 · D04',
-        title: 'Phòng linh kiện (sắp mở)',
-        desc: 'Trong Bản 1, thầy và các em dùng thử Phòng bay trước. Phòng linh kiện 3D sẽ được làm ở mã việc D04.',
-        items: [
-          'Mô hình drone 3D xoay, phóng to và nút Tách rời từng bộ phận.',
-          'Bấm vào linh kiện để xem thẻ thông tin và làm mờ phần khác.',
-          'Trả lời 2 câu hỏi mỗi linh kiện đọc từ src/data/linh-kien.json.',
-        ],
-      })
-    );
+    cleanupCurrentPage = mountPartsRoom(app);
   } else if (route === 'lap-rap') {
     app.appendChild(renderSafetyBanner('bar'));
     app.appendChild(
@@ -103,12 +93,12 @@ function renderRoute() {
 
 window.addEventListener('hashchange', renderRoute);
 subscribe(() => {
-  // Chỉ vẽ lại khi không ở trong phòng bay để không làm gián đoạn cảnh 3D
-  if (parseRoute() !== 'phong-bay') {
+  const r = parseRoute();
+  if (r === 'home') {
     renderRoute();
   } else {
     const oldBar = app.querySelector('.topbar');
-    if (oldBar) oldBar.replaceWith(renderTopbar('phong-bay'));
+    if (oldBar) oldBar.replaceWith(renderTopbar(r));
   }
 });
 
