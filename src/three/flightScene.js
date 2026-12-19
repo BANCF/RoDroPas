@@ -1,0 +1,325 @@
+/**
+ * Cảnh 3D Phòng bay — sân cỏ, lưới 1 m, ô vuông 3×3 m, 4 cọc góc, cây bên rìa,
+ * vệt đường bay mờ dần, 2 góc camera (theo sau drone / người lái đứng xem).
+ * Hỗ trợ chế độ "Đồ họa nhẹ" để chạy >= 30 FPS trên laptop chip đồ họa tích hợp.
+ */
+import * as T from 'three';
+import { createDroneModel } from './droneModel.js';
+
+const MAX_TRAIL_POINTS = 180;
+
+export function createFlightScene(container, { lowGraphics = false } = {}) {
+  let isLow = Boolean(lowGraphics);
+
+  const renderer = new T.WebGLRenderer({
+    antialias: !isLow,
+    powerPreference: isLow ? 'low-power' : 'default',
+  });
+  renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+  renderer.shadowMap.enabled = !isLow;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  container.appendChild(renderer.domElement);
+
+  const scene = new T.Scene();
+  scene.background = new T.Color('#cfe4f2');
+  scene.fog = new T.Fog('#cfe4f2', 12, 32);
+
+  const camera = new T.PerspectiveCamera(
+    52,
+    (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
+    0.05,
+    60
+  );
+
+  // Ánh sáng đơn giản, nhẹ (tránh RoomEnvironment nặng trên máy yếu)
+  const hemi = new T.HemisphereLight('#eef6ff', '#6c9148', 1.15);
+  scene.add(hemi);
+
+  const sun = new T.DirectionalLight('#fff6e5', 1.6);
+  sun.position.set(-4, 9, 5);
+  sun.castShadow = !isLow;
+  sun.shadow.mapSize.set(isLow ? 512 : 1024, isLow ? 512 : 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -6,
+    right: 6,
+    top: 6,
+    bottom: -6,
+    near: 1,
+    far: 24,
+  });
+  scene.add(sun);
+
+  // Sân cỏ và lưới 1 m
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(40, 40),
+    new T.MeshStandardMaterial({ color: '#7daa55', roughness: 0.96, metalness: 0 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const grid = new T.GridHelper(16, 16, '#ffffff', '#ffffff');
+  grid.material.transparent = true;
+  grid.material.opacity = 0.22;
+  grid.position.y = 0.004;
+  scene.add(grid);
+
+  // Ô vuông trắng 3 × 3 m
+  const halfSq = 1.5;
+  const lineW = 0.06;
+  const lineMat = new T.MeshStandardMaterial({ color: '#f6f6f2', roughness: 0.9 });
+  for (const [x, z, w, d] of [
+    [0, -halfSq, 2 * halfSq + lineW, lineW],
+    [0, halfSq, 2 * halfSq + lineW, lineW],
+    [-halfSq, 0, lineW, 2 * halfSq],
+    [halfSq, 0, lineW, 2 * halfSq],
+  ]) {
+    const strip = new T.Mesh(new T.PlaneGeometry(w, d), lineMat);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(x, 0.008, z);
+    strip.receiveShadow = true;
+    scene.add(strip);
+  }
+
+  // Điểm xuất phát hình tròn tâm (0, 0)
+  const homeRing = new T.Mesh(
+    new T.RingGeometry(0.18, 0.24, 32),
+    new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide, transparent: true, opacity: 0.75 })
+  );
+  homeRing.rotation.x = -Math.PI / 2;
+  homeRing.position.y = 0.01;
+  scene.add(homeRing);
+
+  // 4 cọc góc ô 3 × 3 m
+  const cornerCoords = [
+    [-halfSq, halfSq],
+    [-halfSq, -halfSq],
+    [halfSq, -halfSq],
+    [halfSq, halfSq],
+  ];
+  const cones = cornerCoords.map(([x, z]) => {
+    const group = new T.Group();
+    const mat = new T.MeshStandardMaterial({ color: '#f07a20', roughness: 0.55 });
+    const cone = new T.Mesh(new T.ConeGeometry(0.11, 0.3, 18), mat);
+    cone.position.y = 0.15;
+    cone.castShadow = !isLow;
+    const base = new T.Mesh(new T.BoxGeometry(0.26, 0.025, 0.26), mat);
+    base.position.y = 0.0125;
+    const halo = new T.Mesh(
+      new T.RingGeometry(0.35, 0.45, 28),
+      new T.MeshBasicMaterial({ color: '#ee6a24', side: T.DoubleSide, transparent: true, opacity: 0 })
+    );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.015;
+    group.add(cone, base, halo);
+    group.position.set(x, 0, z);
+    scene.add(group);
+    return { group, mat, haloMat: halo.material };
+  });
+
+  // Hàng cây đơn giản quanh rìa
+  const treesGroup = new T.Group();
+  const treePositions = [
+    [-6.2, -8.5, 2.6],
+    [-3.6, -9.6, 3.2],
+    [-0.8, -9.2, 2.8],
+    [2.6, -9.8, 3.3],
+    [5.4, -8.6, 2.7],
+    [-9.4, -5.0, 3.0],
+    [8.0, -6.5, 2.9],
+    [-10.2, -1.5, 2.6],
+    [9.6, -2.2, 3.1],
+    [-1.9, -10.4, 2.4],
+  ];
+  const trunkMat = new T.MeshStandardMaterial({ color: '#7a5a3a', roughness: 0.9 });
+  const leafMat1 = new T.MeshStandardMaterial({ color: '#3f7d3a', roughness: 0.9 });
+  const leafMat2 = new T.MeshStandardMaterial({ color: '#4a8c42', roughness: 0.9 });
+
+  treePositions.forEach(([x, z, h], idx) => {
+    const t = new T.Group();
+    const trunk = new T.Mesh(new T.CylinderGeometry(0.09, 0.12, h * 0.35, 8), trunkMat);
+    trunk.position.y = h * 0.175;
+    const c1 = new T.Mesh(new T.ConeGeometry(h * 0.32, h * 0.72, 10), leafMat1);
+    c1.position.y = h * 0.62;
+    const c2 = new T.Mesh(new T.ConeGeometry(h * 0.24, h * 0.54, 10), leafMat2);
+    c2.position.y = h * 0.88;
+    t.add(trunk, c1, c2);
+    t.position.set(x, 0, z);
+    t.userData.isExtra = idx >= 5;
+    treesGroup.add(t);
+  });
+  scene.add(treesGroup);
+
+  function applyTreeVisibility() {
+    treesGroup.children.forEach((child) => {
+      child.visible = !isLow || !child.userData.isExtra;
+    });
+  }
+  applyTreeVisibility();
+
+  // Nhóm drone (scale lớn hơn thật ~3x nhẹ? Giữ 2.5x? Theo 02-so-lieu-drone.md khoảng cách motor 110mm => scale 0.0022 để học sinh dễ nhìn rõ vòng cam/cánh xanh trên màn hình)
+  const DRONE_VISUAL_SCALE = 0.0024;
+  const droneRoot = new T.Group();
+  droneRoot.rotation.order = 'YXZ';
+  let droneModel = createDroneModel({ lowGraphics: isLow });
+  droneModel.group.scale.setScalar(DRONE_VISUAL_SCALE);
+  // Nâng nhẹ gốc mô hình để đáy pin chạm mặt đất ở y = 0
+  droneModel.group.position.y = 0.022;
+  droneRoot.add(droneModel.group);
+  scene.add(droneRoot);
+
+  // Vệt đường bay mờ dần bằng BufferGeometry cố định (tối ưu máy yếu)
+  const trailPositions = new Float32Array(MAX_TRAIL_POINTS * 3);
+  const trailColors = new Float32Array(MAX_TRAIL_POINTS * 3);
+  const trailGeo = new T.BufferGeometry();
+  trailGeo.setAttribute('position', new T.BufferAttribute(trailPositions, 3));
+  trailGeo.setAttribute('color', new T.BufferAttribute(trailColors, 3));
+  trailGeo.setDrawRange(0, 0);
+  const trailLine = new T.Line(
+    trailGeo,
+    new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78 })
+  );
+  scene.add(trailLine);
+
+  const trailRing = [];
+  let trailTimer = 0;
+
+  function clearTrail() {
+    trailRing.length = 0;
+    trailGeo.setDrawRange(0, 0);
+  }
+
+  function pushTrailPoint(x, y, z) {
+    trailRing.push([x, Math.max(0.02, y + 0.02), z]);
+    if (trailRing.length > MAX_TRAIL_POINTS) trailRing.shift();
+
+    const len = trailRing.length;
+    for (let i = 0; i < len; i += 1) {
+      const pt = trailRing[i];
+      const t = (i + 1) / len;
+      trailPositions[i * 3] = pt[0];
+      trailPositions[i * 3 + 1] = pt[1];
+      trailPositions[i * 3 + 2] = pt[2];
+      // Mờ dần từ trắng xanh sang xanh #1f9bff
+      trailColors[i * 3] = 0.55 - 0.43 * t;
+      trailColors[i * 3 + 1] = 0.78 - 0.17 * t;
+      trailColors[i * 3 + 2] = 0.92 + 0.08 * t;
+    }
+    trailGeo.attributes.position.needsUpdate = true;
+    trailGeo.attributes.color.needsUpdate = true;
+    trailGeo.setDrawRange(0, len);
+  }
+
+  // Camera modes: 0 = Theo sau drone, 1 = Người lái đứng xem
+  let cameraMode = 0;
+  const camPosCurrent = new T.Vector3(0, 1.35, 2.35);
+  const camLookCurrent = new T.Vector3(0, 0.25, 0);
+  const tmpTargetPos = new T.Vector3();
+  const tmpLookAt = new T.Vector3();
+
+  function setCameraMode(mode) {
+    cameraMode = mode % 2;
+    return cameraMode;
+  }
+
+  function toggleCameraMode() {
+    cameraMode = (cameraMode + 1) % 2;
+    return cameraMode;
+  }
+
+  function getCameraModeLabel() {
+    return cameraMode === 0 ? 'Theo sau drone' : 'Người lái đứng xem';
+  }
+
+  function setLowGraphicsMode(enabled) {
+    const next = Boolean(enabled);
+    if (next === isLow) return;
+    isLow = next;
+    renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = !isLow;
+    sun.castShadow = !isLow;
+    applyTreeVisibility();
+
+    // Tái tạo mô hình drone theo mức đồ họa
+    droneRoot.remove(droneModel.group);
+    droneModel = createDroneModel({ lowGraphics: isLow });
+    droneModel.group.scale.setScalar(DRONE_VISUAL_SCALE);
+    droneModel.group.position.y = 0.022;
+    droneRoot.add(droneModel.group);
+  }
+
+  function render(physicsState, dt) {
+    droneRoot.position.set(physicsState.x, physicsState.y, physicsState.z);
+    droneRoot.rotation.set(physicsState.pitch, physicsState.yaw, physicsState.roll);
+    droneModel.updateProps(physicsState.motors, dt);
+
+    if (physicsState.isAirborne) {
+      trailTimer += dt;
+      if (trailTimer >= 0.06) {
+        trailTimer = 0;
+        pushTrailPoint(physicsState.x, physicsState.y, physicsState.z);
+      }
+    }
+
+    if (cameraMode === 0) {
+      // Theo sau drone theo hướng yaw
+      const dist = 2.05;
+      const height = 0.85;
+      const behindX = physicsState.x + Math.sin(physicsState.yaw) * dist;
+      const behindZ = physicsState.z + Math.cos(physicsState.yaw) * dist;
+      tmpTargetPos.set(behindX, Math.max(0.45, physicsState.y + height), behindZ);
+      tmpLookAt.set(
+        physicsState.x - Math.sin(physicsState.yaw) * 0.4,
+        physicsState.y + 0.14,
+        physicsState.z - Math.cos(physicsState.yaw) * 0.4
+      );
+      camPosCurrent.lerp(tmpTargetPos, Math.min(1, dt * 6.5));
+      camLookCurrent.lerp(tmpLookAt, Math.min(1, dt * 9));
+    } else {
+      // Người lái đứng cố định bên ngoài ô 3 × 3 m
+      tmpTargetPos.set(0, 1.55, 4.2);
+      tmpLookAt.set(physicsState.x * 0.65, Math.max(0.18, physicsState.y * 0.8), physicsState.z * 0.65);
+      camPosCurrent.lerp(tmpTargetPos, Math.min(1, dt * 5));
+      camLookCurrent.lerp(tmpLookAt, Math.min(1, dt * 8));
+    }
+
+    camera.position.copy(camPosCurrent);
+    camera.lookAt(camLookCurrent);
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    if (w <= 0 || h <= 0) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+
+  window.addEventListener('resize', resize);
+
+  function dispose() {
+    window.removeEventListener('resize', resize);
+    renderer.dispose();
+    if (renderer.domElement.parentNode === container) {
+      container.removeChild(renderer.domElement);
+    }
+  }
+
+  return {
+    scene,
+    cones,
+    clearTrail,
+    setCameraMode,
+    toggleCameraMode,
+    getCameraModeLabel,
+    setLowGraphicsMode,
+    render,
+    resize,
+    dispose,
+  };
+}

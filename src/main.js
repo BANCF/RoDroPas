@@ -3,6 +3,7 @@ import { renderTopbar } from './ui/topbar.js';
 import { renderSafetyBanner } from './ui/safetyBanner.js';
 import { renderHomePage } from './pages/home.js';
 import { renderComingSoonPage } from './pages/comingSoon.js';
+import { mountFlightRoom } from './pages/flightRoom.js';
 import { isRoomUnlocked, subscribe } from './state/progress.js';
 
 const app = document.getElementById('app');
@@ -93,15 +94,7 @@ function renderRoute() {
       })
     );
   } else if (route === 'phong-bay') {
-    app.appendChild(renderSafetyBanner('bar'));
-    app.appendChild(
-      renderComingSoonPage({
-        badge: 'Bản 1 · D02',
-        title: 'Phòng bay đang được xây dựng',
-        desc: 'Trang này sẽ được thay bằng mô phỏng bay 3D ở nhánh D02.',
-        items: ['Mô hình bay PID Quad X bước 1/500 s.', 'Điều khiển bàn phím và tay cầm chơi game.'],
-      })
-    );
+    cleanupCurrentPage = mountFlightRoom(app);
   } else if (route === 'robot') {
     app.appendChild(renderSafetyBanner('bar'));
     app.appendChild(
