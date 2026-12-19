@@ -6,6 +6,8 @@ import { createFieldView } from '../robot/fieldView.js';
 import { createRobotInterpreter } from '../robot/interpreter.js';
 import { createLineFollowerOps } from '../robot/lineFollower.js';
 import { openCalibrateModal } from '../ui/calibrateModal.js';
+import { getCustomFields } from '../robot/fieldStore.js';
+import { openFieldEditorModal } from '../ui/fieldEditorModal.js';
 import { ROBOT_CONFIG, ROBOT_SIM_NOTICE } from '../config/robot.js';
 
 const WS_STORAGE_KEY = 'xuong_steam_robot_ws_v1';
@@ -49,9 +51,13 @@ export function mountRobotRoom(container) {
 
     <div class="robot-right">
       <div class="rb-right-head">
-        <div>
+        <div style="min-width:0;">
           <div class="label-cap">Sa bàn</div>
-          <b style="font-size:15px;" id="rb-field-title">Sa bàn mẫu · 2400 × 1200 mm</b>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px;">
+            <select id="rb-field-select" style="padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:13px;max-width:200px;"></select>
+            <button type="button" class="btn g sm" id="rb-btn-edit-field" style="padding:4px 8px;font-size:12px;">✎ Sửa / thêm</button>
+          </div>
+          <div style="font-size:11.5px;color:var(--mute);margin-top:2px;" id="rb-field-title">Sa bàn mẫu · 2400 × 1200 mm</div>
         </div>
         <div class="rb-ctl">
           <button type="button" class="btn gr sm" id="rb-btn-run">▶ Chạy</button>
@@ -174,11 +180,49 @@ export function mountRobotRoom(container) {
     onPoseDragged: () => updateUI(),
   });
 
+  const fieldSelect = root.querySelector('#rb-field-select');
+  let activeFieldImageUrl = './sa-ban/sa-ban-mau/sa-ban.png';
+  let activeFieldId = 'sample';
+
+  function refreshFieldSelect() {
+    const customs = getCustomFields();
+    fieldSelect.innerHTML = [
+      `<option value="sample">Sa bàn mẫu</option>`,
+      ...customs.map((f) => `<option value="${f.id}">${f.meta.ten}</option>`),
+    ].join('');
+    fieldSelect.value = activeFieldId;
+  }
+
+  async function selectFieldById(id) {
+    activeFieldId = id;
+    if (id === 'sample') {
+      await loadSampleField();
+      return;
+    }
+    const found = getCustomFields().find((f) => f.id === id);
+    if (!found) {
+      activeFieldId = 'sample';
+      await loadSampleField();
+      return;
+    }
+    try {
+      activeFieldImageUrl = found.imageUrl;
+      const pixels = await fieldView.loadFieldImage(found.imageUrl);
+      titleEl.textContent = `${found.meta.ten} · ${found.meta.rong_mm} × ${found.meta.dai_mm} mm`;
+      sim.setField(found.meta, pixels);
+      fieldView.draw();
+      updateUI();
+    } catch {
+      await loadSampleField();
+    }
+  }
+
   async function loadSampleField() {
     try {
+      activeFieldImageUrl = './sa-ban/sa-ban-mau/sa-ban.png';
       const metaRes = await fetch('./sa-ban/sa-ban-mau/sa-ban.json');
       const meta = await metaRes.json();
-      const pixels = await fieldView.loadFieldImage('./sa-ban/sa-ban-mau/sa-ban.png');
+      const pixels = await fieldView.loadFieldImage(activeFieldImageUrl);
       titleEl.textContent = `${meta.ten} · ${meta.rong_mm} × ${meta.dai_mm} mm`;
       sim.setField(meta, pixels);
       fieldView.draw();
@@ -188,7 +232,26 @@ export function mountRobotRoom(container) {
       updateUI();
     }
   }
+  refreshFieldSelect();
   loadSampleField();
+
+  fieldSelect.addEventListener('change', () => {
+    interpreter.stop();
+    selectFieldById(fieldSelect.value);
+  });
+
+  root.querySelector('#rb-btn-edit-field').addEventListener('click', () => {
+    interpreter.stop();
+    openFieldEditorModal(document.body, {
+      initialMeta: sim.getMeta(),
+      initialImageUrl: activeFieldImageUrl,
+      onSaved: (savedField) => {
+        activeFieldId = savedField.id;
+        refreshFieldSelect();
+        selectFieldById(savedField.id);
+      },
+    });
+  });
 
   const lineOps = createLineFollowerOps();
   const interpreter = createRobotInterpreter({
