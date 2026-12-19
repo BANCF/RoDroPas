@@ -1,7 +1,8 @@
 import { FLIGHT_PHYSICS, SAFETY_NOTICE } from '../config/drone.js';
-import { getState, setLowGraphics } from '../state/progress.js';
+import { getState, setLowGraphics, getBestStars, saveMissionStars } from '../state/progress.js';
 import { createDronePhysics } from '../sim/dronePhysics.js';
 import { createInputManager } from '../sim/inputManager.js';
+import { createMissionEngine, AVAILABLE_MISSIONS } from '../sim/missionEngine.js';
 import { createFlightScene } from '../three/flightScene.js';
 import { createGamepadModal } from '../ui/gamepadModal.js';
 
@@ -10,6 +11,21 @@ function formatClock(sec) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function formatMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function starsHtml(count) {
+  let out = '';
+  for (let i = 1; i <= 3; i += 1) {
+    out += i <= count ? '★' : '<span class="off">★</span>';
+  }
+  return `<span class="stars">${out}</span>`;
 }
 
 export function mountFlightRoom(container) {
@@ -32,21 +48,27 @@ export function mountFlightRoom(container) {
 
     <div class="alert-stack" id="alert-stack"></div>
 
-    <!-- Góc trên trái -->
+    <!-- Góc trên trái: chọn bài & tiến độ -->
     <div class="hud hud-tl">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <span class="label-cap">Phòng bay · D02</span>
-        <a href="#/" class="btn g sm" style="padding:3px 8px;font-size:12px;">← Trang chủ</a>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <span class="label-cap" id="mission-kicker">Bài 1/6</span>
+        <a href="#/" class="btn g sm" style="padding:3px 8px;font-size:11.5px;">← Trang chủ</a>
       </div>
-      <div class="hud-title">Bay tự do</div>
-      <p class="hud-desc">Gạt <b>Space</b> để mở khóa khi ga ở 0. <b>W/S</b> ga, <b>A/D</b> xoay, <b>mũi tên</b> di chuyển.</p>
+      <div class="mission-picker" id="mission-picker"></div>
+      <div class="hud-title" id="mission-title">Cất và hạ cánh</div>
+      <p class="hud-desc" id="mission-desc">Bay lên trên 0,5 m rồi hạ cánh nhẹ</p>
+      <div id="mission-extra"></div>
       <div class="progress-row">
+        <span>Thời gian <b id="mission-time">00:00</b></span>
+        <span id="mission-best-stars">${starsHtml(0)}</span>
+      </div>
+      <div class="progress-row" style="margin-top:4px;font-size:11.5px;color:var(--mute);">
         <span id="cam-label">Camera: <b>Theo sau drone</b></span>
-        <span id="fps-label" style="color:var(--mute);font-variant-numeric:tabular-nums;">-- FPS</span>
+        <span id="fps-label" style="font-variant-numeric:tabular-nums;">-- FPS</span>
       </div>
     </div>
 
-    <!-- Góc trên phải -->
+    <!-- Góc trên phải: Pin & nguồn điều khiển -->
     <div class="hud hud-tr">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span class="label-cap">Pin</span>
@@ -91,6 +113,7 @@ export function mountFlightRoom(container) {
 
   const canvasHost = root.querySelector('#flight-canvas-host');
   const physics = createDronePhysics();
+  const mission = createMissionEngine('bai-1');
   let sceneCtrl = null;
 
   try {
@@ -106,11 +129,125 @@ export function mountFlightRoom(container) {
   let paused = false;
   let gamepadModal = null;
   let pauseOverlay = null;
+  let resultOverlay = null;
+  let resultShownForRun = false;
   let lastFrameTime = performance.now();
+  let totalTimeSec = 0;
   let rafId = 0;
   let fpsFrames = 0;
   let fpsAccum = 0;
-  let lastFps = 0;
+
+  const pickerEl = root.querySelector('#mission-picker');
+  const missionKicker = root.querySelector('#mission-kicker');
+  const missionTitle = root.querySelector('#mission-title');
+  const missionDesc = root.querySelector('#mission-desc');
+  const missionExtra = root.querySelector('#mission-extra');
+  const missionTime = root.querySelector('#mission-time');
+  const missionBestStars = root.querySelector('#mission-best-stars');
+
+  function renderMissionPicker() {
+    const activeId = mission.state.id;
+    pickerEl.innerHTML = AVAILABLE_MISSIONS.map((m) => {
+      const disabled = m.ban && m.ban > 1;
+      const isOn = m.id === activeId;
+      return `<button type="button" class="mission-chip ${isOn ? 'on' : ''}" data-mission="${m.id}" ${
+        disabled ? 'disabled title="Sắp mở ở Bản 3"' : ''
+      }>${m.label}${disabled ? ' 🔒' : ''}</button>`;
+    }).join('');
+
+    pickerEl.querySelectorAll('button[data-mission]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-mission');
+        selectMission(id);
+      });
+    });
+  }
+
+  function refreshMissionHeader() {
+    const ms = mission.state;
+    const def = AVAILABLE_MISSIONS.find((m) => m.id === ms.id);
+    if (!def) return;
+    missionKicker.textContent = ms.id === 'free' ? 'Luyện tập tự do' : `Bài ${def.so}/6`;
+    missionTitle.textContent = def.title;
+    missionDesc.textContent = def.desc;
+    missionBestStars.innerHTML = ms.id === 'free' ? '' : starsHtml(getBestStars(ms.id));
+    renderMissionPicker();
+  }
+
+  function closeResultOverlay() {
+    if (resultOverlay) {
+      resultOverlay.remove();
+      resultOverlay = null;
+    }
+  }
+
+  function doReset() {
+    closeResultOverlay();
+    resultShownForRun = false;
+    physics.reset();
+    mission.reset();
+    input.resetKeyboardThrottle();
+    if (sceneCtrl) sceneCtrl.clearTrail();
+  }
+
+  function selectMission(id) {
+    closeResultOverlay();
+    resultShownForRun = false;
+    mission.setMission(id);
+    physics.reset();
+    input.resetKeyboardThrottle();
+    if (sceneCtrl) sceneCtrl.clearTrail();
+    refreshMissionHeader();
+  }
+
+  function showResultOverlay(ms) {
+    if (resultOverlay) return;
+    const isWin = ms.completed;
+    let isNewRecord = false;
+    if (isWin && ms.id !== 'free') {
+      const saved = saveMissionStars(ms.id, ms.stars);
+      isNewRecord = saved.isNewRecord;
+      missionBestStars.innerHTML = starsHtml(saved.best);
+    }
+
+    const nextMap = { 'bai-1': 'bai-2', 'bai-2': 'bai-3', 'bai-3': 'free' };
+    const nextId = nextMap[ms.id];
+
+    resultOverlay = document.createElement('div');
+    resultOverlay.className = 'modal-backdrop';
+    resultOverlay.innerHTML = `
+      <div class="modal-card" style="max-width:440px;text-align:center;">
+        <span class="badge ${isWin ? 'ok' : 'or'}">${isWin ? 'Hoàn thành' : 'Chưa đạt'}</span>
+        <h2 style="margin-top:10px;">${isWin ? ms.summaryText : 'Thử lại nhé!'}</h2>
+        ${
+          isWin
+            ? `<div class="result-stars">${starsHtml(ms.stars)}</div>${
+                isNewRecord
+                  ? '<div class="badge ok" style="margin-bottom:8px;">🎉 Kỷ lục mới!</div>'
+                  : ''
+              }`
+            : ''
+        }
+        <p>${ms.detailText}</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+          <button type="button" class="btn g" id="res-retry">Bay lại (R)</button>
+          ${
+            isWin && nextId
+              ? `<button type="button" class="btn o" id="res-next">${
+                  nextId === 'free' ? 'Sang Bay tự do →' : 'Bài tiếp theo →'
+                }</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+    resultOverlay.querySelector('#res-retry').addEventListener('click', doReset);
+    const nextBtn = resultOverlay.querySelector('#res-next');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => selectMission(nextId));
+    }
+    root.appendChild(resultOverlay);
+  }
 
   const btnLowGfx = root.querySelector('#btn-low-gfx');
   const updateLowGfxBtn = () => {
@@ -121,12 +258,6 @@ export function mountFlightRoom(container) {
     btnLowGfx.style.fontSize = '11.5px';
   };
   updateLowGfxBtn();
-
-  function doReset() {
-    physics.reset();
-    input.resetKeyboardThrottle();
-    if (sceneCtrl) sceneCtrl.clearTrail();
-  }
 
   function doToggleCamera() {
     if (!sceneCtrl) return;
@@ -232,7 +363,44 @@ export function mountFlightRoom(container) {
   const alertStack = root.querySelector('#alert-stack');
   const fpsLabel = root.querySelector('#fps-label');
 
-  function updateHud(st, inp) {
+  refreshMissionHeader();
+
+  function updateMissionProgressUI(ms) {
+    missionTime.textContent = formatMMSS(ms.elapsedS);
+    if (ms.id === 'bai-1') {
+      missionExtra.innerHTML = `<div style="margin-top:8px;font-size:12.5px;display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="badge ${ms.b1ReachedAlt ? 'ok' : 'mute'}">${ms.b1ReachedAlt ? '✓' : '1.'} Đạt 0,5 m</span>
+        <span class="badge ${ms.completed ? 'ok' : 'mute'}">${ms.completed ? '✓' : '2.'} Hạ cánh nhẹ</span>
+      </div>`;
+    } else if (ms.id === 'bai-2') {
+      const pct = Math.min(100, (ms.b2HoldS / 10) * 100);
+      missionExtra.innerHTML = `<div style="margin-top:8px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span>${ms.b2InsideZone ? '● Đang trong vòng' : '○ Ngoài vòng 1 m / độ cao 0,5–1,5 m'}</span>
+          <b>${ms.b2HoldS.toFixed(1).replace('.', ',')} / 10 s</b>
+        </div>
+        <div class="bat-bar" style="margin:5px 0 2px;"><i style="width:${pct}%;background:${ms.b2InsideZone ? 'var(--gr)' : 'var(--or)'};"></i></div>
+        <div style="font-size:11.5px;color:var(--mute);">Số lần ra khỏi vòng: <b>${ms.b2Exits}</b></div>
+      </div>`;
+    } else if (ms.id === 'bai-3') {
+      const pills = [1, 2, 3, 4]
+        .map((n) => {
+          const cls = n < ms.b3NextCorner ? 'ok' : n === ms.b3NextCorner ? 'nx' : '';
+          return `<i class="${cls}">${n}</i>`;
+        })
+        .join('');
+      const hint =
+        ms.b3NextCorner <= 4
+          ? `Bay đến cọc <b>${ms.b3NextCorner}</b>`
+          : 'Đủ 4 cọc! Hạ cánh nhẹ để hoàn thành';
+      missionExtra.innerHTML = `<div class="cps">${pills}</div>
+        <div style="font-size:12px;color:var(--mute);margin-top:5px;">${hint}</div>`;
+    } else {
+      missionExtra.innerHTML = '';
+    }
+  }
+
+  function updateHud(st, inp, ms) {
     // Pin
     hudBattery.textContent = formatClock(st.batteryRemainingS);
     const batPct = (st.batteryRemainingS / FLIGHT_PHYSICS.flightDurationS) * 100;
@@ -270,9 +438,11 @@ export function mountFlightRoom(container) {
     stkRight.style.left = `${rx}%`;
     stkRight.style.top = `${ry}%`;
 
+    updateMissionProgressUI(ms);
+
     // Cảnh báo
     const alerts = [];
-    if (st.crashed) {
+    if (st.crashed && !resultOverlay) {
       alerts.push({ cls: '', text: `💥 ${st.crashReason || 'Drone đã rơi!'} Nhấn R để đặt lại.` });
     } else if (st.armWarning) {
       alerts.push({ cls: 'warn', text: st.armWarning });
@@ -292,12 +462,12 @@ export function mountFlightRoom(container) {
     rafId = requestAnimationFrame(loop);
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
+    totalTimeSec += dt;
 
     fpsFrames += 1;
     fpsAccum += dt;
     if (fpsAccum >= 0.5) {
-      lastFps = Math.round(fpsFrames / fpsAccum);
-      fpsLabel.textContent = `${lastFps} FPS`;
+      fpsLabel.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
       fpsFrames = 0;
       fpsAccum = 0;
     }
@@ -309,17 +479,27 @@ export function mountFlightRoom(container) {
 
     if (!paused) {
       const st = physics.update(inp.channels, inp.signalLost, dt);
-      if (sceneCtrl) sceneCtrl.render(st, dt);
-      updateHud(st, inp);
+      const ms = mission.update(st, dt);
+
+      if ((ms.completed || ms.failed) && !resultShownForRun) {
+        resultShownForRun = true;
+        showResultOverlay(ms);
+      }
+
+      if (sceneCtrl) {
+        sceneCtrl.updateMissionVisuals(ms, totalTimeSec);
+        sceneCtrl.render(st, dt);
+      }
+      updateHud(st, inp, ms);
     }
   }
 
   rafId = requestAnimationFrame(loop);
 
-  // Mở sẵn debug handle chỉ đọc để kiểm thử tự động trong dev
   window.__DRONE_SIM__ = {
     getState: () => ({ ...physics.state }),
-    getChannels: () => ({ ...input.channels }),
+    getMission: () => ({ ...mission.state }),
+    selectMission,
     reset: doReset,
   };
 

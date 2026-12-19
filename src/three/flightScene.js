@@ -93,6 +93,44 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
   homeRing.position.y = 0.01;
   scene.add(homeRing);
 
+  // Vật thể hỗ trợ trực quan cho Bài 1: vòng mục tiêu độ cao 0,5 m
+  const b1RingMat = new T.MeshBasicMaterial({
+    color: '#ee6a24',
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.7,
+  });
+  const b1Ring = new T.Mesh(new T.TorusGeometry(0.45, 0.02, 10, 36), b1RingMat);
+  b1Ring.rotation.x = Math.PI / 2;
+  b1Ring.position.set(0, 0.5, 0);
+  b1Ring.visible = false;
+  scene.add(b1Ring);
+
+  // Vật thể hỗ trợ trực quan cho Bài 2: vùng trụ mờ đường kính 1 m, cao 0,5–1,5 m
+  const b2ZoneMat = new T.MeshBasicMaterial({
+    color: '#ee6a24',
+    transparent: true,
+    opacity: 0.16,
+    side: T.DoubleSide,
+    depthWrite: false,
+  });
+  const b2Zone = new T.Mesh(new T.CylinderGeometry(0.5, 0.5, 1.0, 28, 1, true), b2ZoneMat);
+  b2Zone.position.set(0, 1.0, 0);
+  b2Zone.visible = false;
+  scene.add(b2Zone);
+
+  const b2FloorMat = new T.MeshBasicMaterial({
+    color: '#ee6a24',
+    transparent: true,
+    opacity: 0.65,
+    side: T.DoubleSide,
+  });
+  const b2FloorRing = new T.Mesh(new T.RingGeometry(0.47, 0.53, 36), b2FloorMat);
+  b2FloorRing.rotation.x = -Math.PI / 2;
+  b2FloorRing.position.y = 0.014;
+  b2FloorRing.visible = false;
+  scene.add(b2FloorRing);
+
   // 4 cọc góc ô 3 × 3 m
   const cornerCoords = [
     [-halfSq, halfSq],
@@ -251,6 +289,51 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     droneRoot.add(droneModel.group);
   }
 
+  function updateMissionVisuals(missionState, timeSec) {
+    if (!missionState) return;
+
+    // Bài 1: vòng độ cao 0,5 m
+    const isB1 = missionState.id === 'bai-1';
+    b1Ring.visible = isB1;
+    if (isB1) {
+      b1RingMat.color.set(missionState.b1ReachedAlt ? '#1f9d55' : '#ee6a24');
+    }
+
+    // Bài 2: vùng trụ đứng yên 1 m
+    const isB2 = missionState.id === 'bai-2';
+    b2Zone.visible = isB2;
+    b2FloorRing.visible = isB2;
+    if (isB2) {
+      const col = missionState.b2InsideZone ? '#1f9d55' : '#ee6a24';
+      b2ZoneMat.color.set(col);
+      b2FloorMat.color.set(col);
+      b2ZoneMat.opacity = missionState.b2InsideZone ? 0.24 : 0.14;
+    }
+
+    // Bài 3: đổi màu 4 cọc góc
+    const isB3 = missionState.id === 'bai-3';
+    cones.forEach((c, idx) => {
+      const num = idx + 1;
+      if (!isB3) {
+        c.mat.color.set('#f07a20');
+        c.haloMat.opacity = 0;
+        return;
+      }
+      if (num < missionState.b3NextCorner) {
+        c.mat.color.set('#1f9d55');
+        c.haloMat.color.set('#1f9d55');
+        c.haloMat.opacity = 0.4;
+      } else if (num === missionState.b3NextCorner) {
+        c.mat.color.set('#ee6a24');
+        c.haloMat.color.set('#ee6a24');
+        c.haloMat.opacity = 0.4 + 0.45 * Math.abs(Math.sin(timeSec * 4));
+      } else {
+        c.mat.color.set('#e5a570');
+        c.haloMat.opacity = 0;
+      }
+    });
+  }
+
   function render(physicsState, dt) {
     droneRoot.position.set(physicsState.x, physicsState.y, physicsState.z);
     droneRoot.rotation.set(physicsState.pitch, physicsState.yaw, physicsState.roll);
@@ -318,6 +401,7 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     toggleCameraMode,
     getCameraModeLabel,
     setLowGraphicsMode,
+    updateMissionVisuals,
     render,
     resize,
     dispose,
