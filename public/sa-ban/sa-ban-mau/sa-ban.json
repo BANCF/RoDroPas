@@ -1,0 +1,13 @@
+{
+  "ten": "Sa bàn mẫu",
+  "rong_mm": 2400,
+  "dai_mm": 1200,
+  "xuat_phat": { "x_mm": 320, "y_mm": 600, "huong_do": 0 },
+  "diem": [
+    { "ten": "Điểm A", "x_mm": 1200, "y_mm": 600, "ban_kinh_mm": 80 },
+    { "ten": "Điểm B", "x_mm": 1750, "y_mm": 840, "ban_kinh_mm": 80 }
+  ],
+  "vat_can": [
+    { "x_mm": 1900, "y_mm": 520, "rong_mm": 120, "dai_mm": 120 }
+  ]
+}
