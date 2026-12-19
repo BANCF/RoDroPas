@@ -15,6 +15,7 @@ function createDefaultState() {
   return {
     teacherUnlockAll: false,
     lowGraphics: false,
+    seenFlightGuide: false,
     rooms: {
       linhKien: { done: false, passedParts: [] },
       lapRap: { done: false, currentStep: 1 },
@@ -102,6 +103,12 @@ export function setLowGraphics(enabled) {
 
 export function toggleLowGraphics() {
   state.lowGraphics = !state.lowGraphics;
+  emit();
+}
+
+export function markFlightGuideSeen() {
+  if (state.seenFlightGuide) return;
+  state.seenFlightGuide = true;
   emit();
 }
 

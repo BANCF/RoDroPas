@@ -18,7 +18,7 @@ function applyDeadzone(val, deadzone) {
   return (sign * (Math.abs(val) - deadzone)) / (1 - deadzone);
 }
 
-export function createInputManager({ onReset, onToggleCamera, onTogglePause } = {}) {
+export function createInputManager({ onReset, onToggleCamera, onTogglePause, onToggleGuide } = {}) {
   const keys = new Set();
   const channels = {
     ngang: CONTROLLER.mid,
@@ -62,6 +62,10 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause } = 
     }
     if (code === 'Escape') {
       if (onTogglePause) onTogglePause();
+      return;
+    }
+    if (code === 'KeyH') {
+      if (onToggleGuide) onToggleGuide();
       return;
     }
     keys.add(code);

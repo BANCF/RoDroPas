@@ -4,6 +4,7 @@
  * Hỗ trợ chế độ "Đồ họa nhẹ" để chạy >= 30 FPS trên laptop chip đồ họa tích hợp.
  */
 import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createDroneModel } from './droneModel.js';
 
 const MAX_TRAIL_POINTS = 180;
@@ -36,23 +37,34 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
 
   const scene = new T.Scene();
   scene.background = new T.Color('#cfe4f2');
-  scene.fog = new T.Fog('#cfe4f2', 12, 32);
+  scene.fog = new T.Fog('#cfe4f2', 11, 28);
+
+  if (!isLow) {
+    try {
+      const pmrem = new T.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.55;
+      pmrem.dispose();
+    } catch {
+      // Bỏ qua nếu thiết bị yếu không hỗ trợ PMREM
+    }
+  }
 
   const camera = new T.PerspectiveCamera(
-    52,
+    48,
     (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
     0.05,
     60
   );
 
-  // Ánh sáng đơn giản, nhẹ (tránh RoomEnvironment nặng trên máy yếu)
-  const hemi = new T.HemisphereLight('#eef6ff', '#6c9148', 1.15);
+  // Ánh sáng tự nhiên khớp ảnh mẫu 3d_bay.png
+  const hemi = new T.HemisphereLight('#eef7ff', '#7ea856', 1.2);
   scene.add(hemi);
 
-  const sun = new T.DirectionalLight('#fff6e5', 1.6);
+  const sun = new T.DirectionalLight('#fff6e5', 1.85);
   sun.position.set(-4, 9, 5);
   sun.castShadow = !isLow;
-  sun.shadow.mapSize.set(isLow ? 512 : 1024, isLow ? 512 : 1024);
+  sun.shadow.mapSize.set(isLow ? 512 : 2048, isLow ? 512 : 2048);
   Object.assign(sun.shadow.camera, {
     left: -6,
     right: 6,
@@ -61,12 +73,13 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     near: 1,
     far: 24,
   });
+  sun.shadow.radius = 3;
   scene.add(sun);
 
   // Sân cỏ và lưới 1 m
   const ground = new T.Mesh(
-    new T.PlaneGeometry(40, 40),
-    new T.MeshStandardMaterial({ color: '#7daa55', roughness: 0.96, metalness: 0 })
+    new T.PlaneGeometry(44, 44),
+    new T.MeshStandardMaterial({ color: '#9ec870', roughness: 0.95, metalness: 0 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -210,28 +223,45 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
   applyTreeVisibility();
 
   // Nhóm drone (scale lớn hơn thật ~3x nhẹ? Giữ 2.5x? Theo 02-so-lieu-drone.md khoảng cách motor 110mm => scale 0.0022 để học sinh dễ nhìn rõ vòng cam/cánh xanh trên màn hình)
-  const DRONE_VISUAL_SCALE = 0.0024;
+  const DRONE_VISUAL_SCALE = 0.0028;
   const droneRoot = new T.Group();
   droneRoot.rotation.order = 'YXZ';
   let droneModel = createDroneModel({ lowGraphics: isLow });
   droneModel.group.scale.setScalar(DRONE_VISUAL_SCALE);
   // Nâng nhẹ gốc mô hình để đáy pin chạm mặt đất ở y = 0
-  droneModel.group.position.y = 0.022;
+  droneModel.group.position.y = 0.025;
   droneRoot.add(droneModel.group);
   scene.add(droneRoot);
 
-  // Vệt đường bay mờ dần bằng BufferGeometry cố định (tối ưu máy yếu)
-  const trailPositions = new Float32Array(MAX_TRAIL_POINTS * 3);
-  const trailColors = new Float32Array(MAX_TRAIL_POINTS * 3);
+  // Bóng tròn mềm dưới mặt đất giúp căn độ cao dễ dàng (hữu ích cả khi bật Đồ họa nhẹ)
+  const shadowBlobMat = new T.MeshBasicMaterial({
+    color: '#1b2e18',
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+  const shadowBlob = new T.Mesh(new T.CircleGeometry(0.24, 24), shadowBlobMat);
+  shadowBlob.rotation.x = -Math.PI / 2;
+  shadowBlob.position.y = 0.011;
+  scene.add(shadowBlob);
+
+  // Vệt đường bay dạng dải băng 3D màu xanh #2ea5eb giống 3d_bay.png
+  const maxRibbonVerts = (MAX_TRAIL_POINTS - 1) * 6;
+  const trailPositions = new Float32Array(maxRibbonVerts * 3);
   const trailGeo = new T.BufferGeometry();
   trailGeo.setAttribute('position', new T.BufferAttribute(trailPositions, 3));
-  trailGeo.setAttribute('color', new T.BufferAttribute(trailColors, 3));
   trailGeo.setDrawRange(0, 0);
-  const trailLine = new T.Line(
+  const trailMesh = new T.Mesh(
     trailGeo,
-    new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.78 })
+    new T.MeshBasicMaterial({
+      color: '#2ea5eb',
+      transparent: true,
+      opacity: 0.62,
+      side: T.DoubleSide,
+      depthWrite: false,
+    })
   );
-  scene.add(trailLine);
+  scene.add(trailMesh);
 
   const trailRing = [];
   let trailTimer = 0;
@@ -242,24 +272,39 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
   }
 
   function pushTrailPoint(x, y, z) {
-    trailRing.push([x, Math.max(0.02, y + 0.02), z]);
+    trailRing.push([x, Math.max(0.03, y + 0.025), z]);
     if (trailRing.length > MAX_TRAIL_POINTS) trailRing.shift();
 
-    const len = trailRing.length;
-    for (let i = 0; i < len; i += 1) {
-      const pt = trailRing[i];
-      const t = (i + 1) / len;
-      trailPositions[i * 3] = pt[0];
-      trailPositions[i * 3 + 1] = pt[1];
-      trailPositions[i * 3 + 2] = pt[2];
-      // Mờ dần từ trắng xanh sang xanh #1f9bff
-      trailColors[i * 3] = 0.55 - 0.43 * t;
-      trailColors[i * 3 + 1] = 0.78 - 0.17 * t;
-      trailColors[i * 3 + 2] = 0.92 + 0.08 * t;
+    const segs = trailRing.length - 1;
+    if (segs <= 0) {
+      trailGeo.setDrawRange(0, 0);
+      return;
+    }
+    const hw = 0.03;
+    let ptr = 0;
+    for (let i = 0; i < segs; i += 1) {
+      const a = trailRing[i];
+      const b = trailRing[i + 1];
+      const dx = b[0] - a[0];
+      const dz = b[2] - a[2];
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / len) * hw;
+      const nz = (dx / len) * hw;
+      const ax0 = a[0] - nx; const az0 = a[2] - nz;
+      const ax1 = a[0] + nx; const az1 = a[2] + nz;
+      const bx0 = b[0] - nx; const bz0 = b[2] - nz;
+      const bx1 = b[0] + nx; const bz1 = b[2] + nz;
+
+      trailPositions[ptr++] = ax0; trailPositions[ptr++] = a[1]; trailPositions[ptr++] = az0;
+      trailPositions[ptr++] = ax1; trailPositions[ptr++] = a[1]; trailPositions[ptr++] = az1;
+      trailPositions[ptr++] = bx1; trailPositions[ptr++] = b[1]; trailPositions[ptr++] = bz1;
+
+      trailPositions[ptr++] = ax0; trailPositions[ptr++] = a[1]; trailPositions[ptr++] = az0;
+      trailPositions[ptr++] = bx1; trailPositions[ptr++] = b[1]; trailPositions[ptr++] = bz1;
+      trailPositions[ptr++] = bx0; trailPositions[ptr++] = b[1]; trailPositions[ptr++] = bz0;
     }
     trailGeo.attributes.position.needsUpdate = true;
-    trailGeo.attributes.color.needsUpdate = true;
-    trailGeo.setDrawRange(0, len);
+    trailGeo.setDrawRange(0, segs * 6);
   }
 
   // Camera modes: 0 = Theo sau drone, 1 = Người lái đứng xem
@@ -350,6 +395,11 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     droneRoot.rotation.set(physicsState.pitch, physicsState.yaw, physicsState.roll);
     droneModel.updateProps(physicsState.motors, dt);
 
+    shadowBlob.position.set(physicsState.x, 0.011, physicsState.z);
+    const shScale = Math.max(0.55, 1 - physicsState.y * 0.16);
+    shadowBlob.scale.setScalar(shScale);
+    shadowBlobMat.opacity = Math.max(0.08, 0.28 - physicsState.y * 0.08);
+
     if (physicsState.isAirborne) {
       trailTimer += dt;
       if (trailTimer >= 0.06) {
@@ -359,16 +409,16 @@ export function createFlightScene(container, { lowGraphics = false } = {}) {
     }
 
     if (cameraMode === 0) {
-      // Theo sau drone theo hướng yaw
-      const dist = 2.05;
-      const height = 0.85;
+      // Theo sau drone theo hướng yaw (gần và rõ giống 3d_bay.png)
+      const dist = 1.65;
+      const height = 0.72;
       const behindX = physicsState.x + Math.sin(physicsState.yaw) * dist;
       const behindZ = physicsState.z + Math.cos(physicsState.yaw) * dist;
-      tmpTargetPos.set(behindX, Math.max(0.45, physicsState.y + height), behindZ);
+      tmpTargetPos.set(behindX, Math.max(0.42, physicsState.y + height), behindZ);
       tmpLookAt.set(
-        physicsState.x - Math.sin(physicsState.yaw) * 0.4,
-        physicsState.y + 0.14,
-        physicsState.z - Math.cos(physicsState.yaw) * 0.4
+        physicsState.x - Math.sin(physicsState.yaw) * 0.45,
+        physicsState.y + 0.1,
+        physicsState.z - Math.cos(physicsState.yaw) * 0.45
       );
       camPosCurrent.lerp(tmpTargetPos, Math.min(1, dt * 6.5));
       camLookCurrent.lerp(tmpLookAt, Math.min(1, dt * 9));

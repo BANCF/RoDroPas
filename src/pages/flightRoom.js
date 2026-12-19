@@ -1,11 +1,12 @@
 import { FLIGHT_PHYSICS, SAFETY_NOTICE } from '../config/drone.js';
-import { getState, setLowGraphics, getBestStars, saveMissionStars } from '../state/progress.js';
+import { getState, setLowGraphics, getBestStars, saveMissionStars, markFlightGuideSeen } from '../state/progress.js';
 import { createDronePhysics } from '../sim/dronePhysics.js';
 import { createInputManager } from '../sim/inputManager.js';
 import { createMissionEngine, AVAILABLE_MISSIONS } from '../sim/missionEngine.js';
 import { createFlightScene } from '../three/flightScene.js';
 import { createFlightSceneFallback } from '../three/flightSceneFallback.js';
 import { createGamepadModal } from '../ui/gamepadModal.js';
+import { createFlightGuideModal } from '../ui/flightGuideModal.js';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -97,14 +98,26 @@ export function mountFlightRoom(container) {
       </div>
     </div>
 
-    <!-- Giữa dưới: 2 ô cần gạt -->
+    <!-- Gợi ý thao tác trực tiếp theo từng bước -->
+    <div class="live-tip" id="live-tip">Nhấn Space để mở khóa động cơ</div>
+
+    <!-- Giữa dưới: 2 ô cần gạt kèm nhãn phím trực quan -->
     <div class="sticks-wrap">
-      <div class="stk"><i id="stk-left"></i><span>Ga · Xoay</span></div>
-      <div class="stk"><i id="stk-right"></i><span>Tiến · Ngang</span></div>
+      <div class="stk">
+        <em class="t">W</em><em class="b">S</em><em class="l">A</em><em class="r">D</em>
+        <i id="stk-left"></i>
+        <span>Ga · Xoay</span>
+      </div>
+      <div class="stk">
+        <em class="t">↑</em><em class="b">↓</em><em class="l">←</em><em class="r">→</em>
+        <i id="stk-right"></i>
+        <span>Tiến · Ngang</span>
+      </div>
     </div>
 
     <!-- Góc dưới phải: phím tắt -->
     <div class="hud-br">
+      <button type="button" class="keycap" id="key-h"><b>H</b>Hướng dẫn</button>
       <button type="button" class="keycap" id="key-space"><b>Space</b>Khóa</button>
       <button type="button" class="keycap" id="key-r"><b>R</b>Đặt lại</button>
       <button type="button" class="keycap" id="key-c"><b>C</b>Đổi camera</button>
@@ -128,6 +141,7 @@ export function mountFlightRoom(container) {
 
   let paused = false;
   let gamepadModal = null;
+  let guideModal = null;
   let pauseOverlay = null;
   let resultOverlay = null;
   let resultShownForRun = false;
@@ -265,6 +279,27 @@ export function mountFlightRoom(container) {
     root.querySelector('#cam-label').innerHTML = `Camera: <b>${sceneCtrl.getCameraModeLabel()}</b>`;
   }
 
+  function closeGuideModal() {
+    if (guideModal) {
+      guideModal.el.remove();
+      guideModal = null;
+      markFlightGuideSeen();
+    }
+  }
+
+  function openGuideModal() {
+    if (guideModal) return;
+    guideModal = createFlightGuideModal({
+      onClose: closeGuideModal,
+    });
+    root.appendChild(guideModal.el);
+  }
+
+  function toggleGuideModal() {
+    if (guideModal) closeGuideModal();
+    else openGuideModal();
+  }
+
   function openGamepadModal() {
     if (gamepadModal) return;
     gamepadModal = createGamepadModal({
@@ -287,6 +322,10 @@ export function mountFlightRoom(container) {
   }
 
   function togglePause() {
+    if (guideModal) {
+      closeGuideModal();
+      return;
+    }
     if (gamepadModal) {
       gamepadModal.el.remove();
       gamepadModal = null;
@@ -305,6 +344,7 @@ export function mountFlightRoom(container) {
         <p>Chọn thao tác để tiếp tục tập bay.</p>
         <div style="display:flex;flex-direction:column;gap:10px;">
           <button type="button" class="btn o" id="p-resume">Tiếp tục bay</button>
+          <button type="button" class="btn g" id="p-guide">Hướng dẫn điều khiển (H)</button>
           <button type="button" class="btn g" id="p-reset">Đặt lại drone (R)</button>
           <button type="button" class="btn g" id="p-gp">Chỉnh tay cầm game</button>
           <button type="button" class="btn g" id="p-low">${getState().lowGraphics ? 'Tắt Đồ họa nhẹ' : 'Bật Đồ họa nhẹ'}</button>
@@ -313,6 +353,10 @@ export function mountFlightRoom(container) {
       </div>
     `;
     pauseOverlay.querySelector('#p-resume').addEventListener('click', closePauseOverlay);
+    pauseOverlay.querySelector('#p-guide').addEventListener('click', () => {
+      closePauseOverlay();
+      openGuideModal();
+    });
     pauseOverlay.querySelector('#p-reset').addEventListener('click', () => {
       doReset();
       closePauseOverlay();
@@ -335,6 +379,7 @@ export function mountFlightRoom(container) {
     onReset: doReset,
     onToggleCamera: doToggleCamera,
     onTogglePause: togglePause,
+    onToggleGuide: toggleGuideModal,
   });
 
   btnLowGfx.addEventListener('click', () => {
@@ -344,6 +389,7 @@ export function mountFlightRoom(container) {
     updateLowGfxBtn();
   });
   root.querySelector('#btn-gp-modal').addEventListener('click', openGamepadModal);
+  root.querySelector('#key-h').addEventListener('click', toggleGuideModal);
   root.querySelector('#key-r').addEventListener('click', doReset);
   root.querySelector('#key-c').addEventListener('click', doToggleCamera);
   root.querySelector('#key-esc').addEventListener('click', togglePause);
@@ -360,10 +406,14 @@ export function mountFlightRoom(container) {
   const hudSpd = root.querySelector('#hud-spd');
   const stkLeft = root.querySelector('#stk-left');
   const stkRight = root.querySelector('#stk-right');
+  const liveTip = root.querySelector('#live-tip');
   const alertStack = root.querySelector('#alert-stack');
   const fpsLabel = root.querySelector('#fps-label');
 
   refreshMissionHeader();
+  if (!getState().seenFlightGuide) {
+    openGuideModal();
+  }
 
   function updateMissionProgressUI(ms) {
     missionTime.textContent = formatMMSS(ms.elapsedS);
@@ -439,6 +489,35 @@ export function mountFlightRoom(container) {
     stkRight.style.top = `${ry}%`;
 
     updateMissionProgressUI(ms);
+
+    // Thanh gợi ý từng bước trực tiếp theo trạng thái bay
+    if (liveTip) {
+      if (st.crashed) {
+        liveTip.textContent = 'Nhấn R để đặt lại drone và thử lại';
+      } else if (!st.armed) {
+        liveTip.textContent =
+          inp.channels.ga > 1020
+            ? 'Giữ S để hạ ga về 0 rồi nhấn Space mở khóa'
+            : 'Nhấn Space để mở khóa động cơ (nhấn H để xem hướng dẫn)';
+      } else if (!st.isAirborne && st.altitudeM < 0.08) {
+        liveTip.textContent = 'Nhấn giữ W để tăng ga cất cánh!';
+      } else if (ms.id === 'bai-1') {
+        liveTip.textContent = ms.b1ReachedAlt
+          ? 'Đã đạt 0,5 m! Giữ S nhẹ để hạ cánh từ từ'
+          : 'Tiếp tục giữ W lên trên vòng 0,5 m';
+      } else if (ms.id === 'bai-2') {
+        liveTip.textContent = ms.b2InsideZone
+          ? 'Tuyệt vời! Nhấp nhẹ phím mũi tên để giữ trong vòng xanh'
+          : 'Dùng ↑ ↓ ← → và W/S để đưa drone vào vòng 1 m (cao 0,5–1,5 m)';
+      } else if (ms.id === 'bai-3') {
+        liveTip.textContent =
+          ms.b3NextCorner <= 4
+            ? `Dùng ↑ ↓ ← → bay tới cọc số ${ms.b3NextCorner} đang nhấp nháy`
+            : 'Đủ 4 cọc rồi! Giữ S hạ cánh nhẹ để hoàn thành';
+      } else {
+        liveTip.textContent = 'W/S: ga · A/D: xoay · ↑↓←→: di chuyển · Vòng cam là đầu drone';
+      }
+    }
 
     // Cảnh báo
     const alerts = [];
