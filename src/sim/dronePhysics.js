@@ -39,10 +39,10 @@ function applyThrottleExpo(normGa, hoverNorm) {
   return clamp(shaped, 0, 1);
 }
 
-export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
+export function createDronePhysics({ massG = calcTotalMassG(), maxThrustPerMotorG = FLIGHT_PHYSICS.maxThrustPerMotorG } = {}) {
   const cfg = FLIGHT_PHYSICS;
-  const maxThrustTotalN = (4 * cfg.maxThrustPerMotorG * 0.001) * cfg.gravity;
-  const maxThrustPerMotorN = (cfg.maxThrustPerMotorG * 0.001) * cfg.gravity;
+  const maxThrustTotalN = (4 * maxThrustPerMotorG * 0.001) * cfg.gravity;
+  const maxThrustPerMotorN = (maxThrustPerMotorG * 0.001) * cfg.gravity;
   const hoverThrustNorm = clamp(
     (massG * 0.001 * cfg.gravity) / maxThrustTotalN,
     0.2,
@@ -82,6 +82,10 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     signalLost: false,
     crashed: false,
     crashReason: '',
+    // Lỗi lắp ráp tự do (D06)
+    faults: {},
+    faultTriggered: null, // { key, step, title, reason }
+    capBrownoutTimerS: 0,
     // Thống kê bay
     flightMode: 'manual',
     targetAltitudeM: 0,
@@ -127,6 +131,8 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     state.signalLost = false;
     state.crashed = false;
     state.crashReason = '';
+    state.faultTriggered = null;
+    state.capBrownoutTimerS = 0;
     state.batteryRemainingS = cfg.flightDurationS;
     state.targetAltitudeM = 0;
     state.altHoldActive = false;
@@ -154,6 +160,22 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     }
 
     const switchOn = channels.khoa >= CONTROLLER.armThreshold;
+    const f = state.faults || {};
+
+    // Lỗi diode ngược: chập mạch ngay, không cho bay
+    if (f.reversedDiode) {
+      state.armed = false;
+      state.armStatus = 'LOCKED';
+      state.armWarning = 'Mạch bị chập, rút pin ngay! (Diode SS14 lắp ngược)';
+      state.faultTriggered = {
+        key: 'reversedDiode',
+        step: 3,
+        title: 'Mạch bị chập, rút pin ngay!',
+        reason: 'Diode SS14 bị lắp ngược làm chập nguồn khi cắm pin. Quay lại Bước 3 để sửa.',
+      };
+      return;
+    }
+
     // Ở chế độ Thi đấu (Mode 2 Giữ độ cao): cần trái ở giữa (~1500) hoặc kéo xuống đều an toàn để mở khóa
     // Ở chế độ Tự chế (ANGLE thuần): bắt buộc ga <= 1020 theo docs/02-so-lieu-drone.md
     const throttleLow =
@@ -224,6 +246,7 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
 
   function stepFixed(channels, signalLost, dt, mode, isKeyboard) {
     state.flightMode = mode;
+    const f = state.faults || {};
     evaluateArming(channels, signalLost, mode);
 
     if (state.armed) {
@@ -237,7 +260,31 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     let targetM3 = 0;
     let targetM4 = 0;
 
-    if (state.armed && !state.crashed) {
+    // Lỗi thiếu điện trở 10 kΩ: động cơ 1 tự quay ngay khi mới cắm pin dù đang KHÓA
+    if (f.missingResistor10k && !state.armed && !state.crashed) {
+      targetM1 = 0.25;
+      state.faultTriggered = {
+        key: 'missingResistor10k',
+        step: 3,
+        title: 'Động cơ 1 tự quay dù đang KHÓA!',
+        reason: 'Thiếu điện trở kéo xuống 10 kΩ ở chân G MOSFET làm chân thả nổi lúc mới bật nguồn.',
+      };
+    }
+
+    // Lỗi thiếu tụ 470 uF: tăng ga mạnh -> ESP32 tự khởi động lại, ngắt động cơ 1 giây rồi rơi
+    if (state.capBrownoutTimerS > 0) {
+      state.capBrownoutTimerS = Math.max(0, state.capBrownoutTimerS - dt);
+    } else if (f.missingCap470 && state.armed && channels.ga > 1580 && state.altitudeM > 0.15) {
+      state.capBrownoutTimerS = 1.0;
+      state.faultTriggered = {
+        key: 'missingCap470',
+        step: 8,
+        title: 'ESP32 bị sụt áp và khởi động lại!',
+        reason: 'Thiếu tụ 470 µF lọc nguồn 5 V. Khi tăng ga mạnh, động cơ dừng 1 giây rồi drone rơi.',
+      };
+    }
+
+    if (state.armed && !state.crashed && state.capBrownoutTimerS <= 0) {
       const rollStick = applyExpo(clamp((channels.ngang - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 phải
       const pitchStick = applyExpo(clamp((channels.doc - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 tiến
       const yawStick = applyExpo(clamp((channels.xoay - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 xoay phải
@@ -302,8 +349,10 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
       const targetPitch = -pitchStick * maxAngleRad; // cần tiến (+1) -> chúc mũi xuống (pitch < 0)
       const targetYawRate = -yawStick * maxYawDegS * DEG2RAD; // cần xoay phải (+1) -> yaw giảm
 
-      const rollErr = targetRoll - state.roll;
-      const pitchErr = targetPitch - state.pitch;
+      // Lỗi xoay sai hướng cảm biến MPU6050: đảo dấu phản hồi cân bằng -> càng sửa càng nghiêng rồi lật
+      const mpuSign = f.rotatedMpu ? -1 : 1;
+      const rollErr = targetRoll - state.roll * mpuSign;
+      const pitchErr = targetPitch - state.pitch * mpuSign;
 
       state.rollInt = clamp(state.rollInt + rollErr * dt, -0.4, 0.4);
       state.pitchInt = clamp(state.pitchInt + pitchErr * dt, -0.4, 0.4);
@@ -315,18 +364,20 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
 
       // Đầu ra PID (mượt, ổn định)
       const rollCmd = clamp(
-        cfg.pidRollPitch.kp * rollErr +
-          cfg.pidRollPitch.ki * state.rollInt +
-          cfg.pidRollPitch.kd * dRoll -
-          cfg.pidRollPitch.kd * state.rollRate * 0.65,
+        mpuSign *
+          (cfg.pidRollPitch.kp * rollErr +
+            cfg.pidRollPitch.ki * state.rollInt +
+            cfg.pidRollPitch.kd * dRoll -
+            cfg.pidRollPitch.kd * state.rollRate * 0.65),
         -0.45,
         0.45
       );
       const pitchCmd = clamp(
-        cfg.pidRollPitch.kp * pitchErr +
-          cfg.pidRollPitch.ki * state.pitchInt +
-          cfg.pidRollPitch.kd * dPitch -
-          cfg.pidRollPitch.kd * state.pitchRate * 0.65,
+        mpuSign *
+          (cfg.pidRollPitch.kp * pitchErr +
+            cfg.pidRollPitch.ki * state.pitchInt +
+            cfg.pidRollPitch.kd * dPitch -
+            cfg.pidRollPitch.kd * state.pitchRate * 0.65),
         -0.45,
         0.45
       );
@@ -342,6 +393,21 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
       targetM2 = clamp(gaNorm + rMix + pMix - yMix, 0, 1);
       targetM3 = clamp(gaNorm - rMix - pMix - yMix, 0, 1);
       targetM4 = clamp(gaNorm - rMix + pMix + yMix, 0, 1);
+
+      // Lỗi đổi chỗ 2 động cơ (tráo M1 ↔ M2)
+      if (f.swappedMotors) {
+        const tmp = targetM1;
+        targetM1 = targetM2;
+        targetM2 = tmp;
+        if (gaNorm > 0.35 && !state.faultTriggered) {
+          state.faultTriggered = {
+            key: 'swappedMotors',
+            step: 6,
+            title: 'Hai động cơ bị đổi chỗ!',
+            reason: 'Dây tín hiệu chân G giữa động cơ 1 (chân 27) và động cơ 2 (chân 25) bị tráo nên drone lật khi nhấc lên.',
+          };
+        }
+      }
     }
 
     // Độ trễ động cơ bậc 1 (khi tắt khóa/mất sóng thì ngắt nhanh hơn)
@@ -355,15 +421,54 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     const f1 = state.motors.m1 * maxThrustPerMotorN;
     const f2 = state.motors.m2 * maxThrustPerMotorN;
     const f3 = state.motors.m3 * maxThrustPerMotorN;
-    const f4 = state.motors.m4 * maxThrustPerMotorN;
-    const totalThrustN = f1 + f2 + f3 + f4;
+    // Lỗi gắn nhầm cánh A/B hoặc đảo dây động cơ M4 -> đẩy gió lên trời (lật ngay về góc M4)
+    const m4Inverted = Boolean(f.wrongProp || f.reversedMotorWire);
+    const f4 = (m4Inverted ? -1 : 1) * state.motors.m4 * maxThrustPerMotorN;
+    const totalThrustN = Math.max(0, f1 + f2 + f3 + f4);
 
-    // Kiểm tra quá khối lượng 80 g (nếu cấu hình nặng hơn 80 g thì không nhấc nổi)
-    const overWeight = state.massG > 80;
+    if (m4Inverted && state.armed && state.motors.m4 > 0.3 && !state.faultTriggered) {
+      state.faultTriggered = {
+        key: f.wrongProp ? 'wrongProp' : 'reversedMotorWire',
+        step: f.wrongProp ? 10 : 4,
+        title: f.wrongProp ? 'Cánh A/B bị lắp nhầm chiều!' : 'Động cơ quay ngược chiều!',
+        reason: f.wrongProp
+          ? 'Cánh lắp nhầm đẩy gió lên trời làm drone lật ngay về góc trước trái.'
+          : 'Hai dây động cơ bị đảo chiều quay làm mất lực nâng góc trước trái và lật.',
+      };
+    }
+
+    // Kiểm tra quá khối lượng 80 g (chỉ áp dụng với bộ động cơ 8520 chuẩn 140 g hoặc khi bật lỗi overWeight)
+    const overWeight = Boolean(f.overWeight) || state.massG > (4 * maxThrustPerMotorG * 0.575 + 0.1);
+    if (f.overWeight && state.armed && channels.ga > 1580 && !state.faultTriggered) {
+      state.faultTriggered = {
+        key: 'overWeight',
+        step: 9,
+        title: 'Drone quá nặng (> 80 g)!',
+        reason: `Khối lượng hiện tại ${state.massG.toFixed(1).replace('.', ',')} g vượt ngưỡng 80 g nên ga tối đa không nhấc lên được.`,
+      };
+    }
 
     // Mô-men từ lực đẩy 4 động cơ (thể hiện đúng trộn Quad X)
-    // rollTorque > 0 khi bên phải (m1, m2) mạnh hơn bên trái (m3, m4) -> nghiêng trái (roll tăng)
-    const rollTorque = (f1 + f2 - f3 - f4) * 0.0389;
+    // Lỗi pin lệch về bên phải -> tạo mô-men nghiêng phải liên tục làm drone trôi về phía pin
+    const batteryCgTorque = f.offCenterBattery && state.armed ? -0.0038 : 0;
+    if (f.offCenterBattery && state.altitudeM > 0.1 && !state.faultTriggered) {
+      state.faultTriggered = {
+        key: 'offCenterBattery',
+        step: 9,
+        title: 'Pin buộc lệch khỏi trọng tâm!',
+        reason: 'Trọng tâm lệch về bên phải khiến drone luôn trôi về phía đặt pin.',
+      };
+    }
+    if (f.rotatedMpu && state.armed && state.altitudeM > 0.08 && !state.faultTriggered) {
+      state.faultTriggered = {
+        key: 'rotatedMpu',
+        step: 7,
+        title: 'Cảm biến MPU6050 xoay sai hướng!',
+        reason: 'Mũi tên cảm biến không trùng đầu drone nên càng nghiêng bộ cân bằng càng sửa ngược làm lật.',
+      };
+    }
+
+    const rollTorque = (f1 + f2 - f3 - f4) * 0.0389 + batteryCgTorque;
     // pitchTorque > 0 khi phía trước (m2, m4) mạnh hơn phía sau (m1, m3) -> ngửa mũi (pitch tăng)
     const pitchTorque = (f2 + f4 - f1 - f3) * 0.0389;
     // yawTorque: reaction torque ngược chiều quay cánh (m1, m4 CW => đẩy thân CCW (+yaw))
@@ -495,9 +600,14 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     return state;
   }
 
+  function setFaults(nextFaults = {}) {
+    state.faults = { ...nextFaults };
+  }
+
   return {
     state,
     maxThrustTotalN,
+    setFaults,
     reset,
     update,
   };

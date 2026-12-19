@@ -1,5 +1,6 @@
 import { FLIGHT_PHYSICS, SAFETY_NOTICE } from '../config/drone.js';
-import { getState, setLowGraphics, getBestStars, saveMissionStars, markFlightGuideSeen, setFlightMode } from '../state/progress.js';
+import { getState, setLowGraphics, getBestStars, saveMissionStars, markFlightGuideSeen, setFlightMode, setActiveDroneSource } from '../state/progress.js';
+import { getBuildState, getBuildMassG, setRequestedBuildStep } from '../state/droneBuild.js';
 import { createDronePhysics } from '../sim/dronePhysics.js';
 import { createInputManager } from '../sim/inputManager.js';
 import { createMissionEngine, AVAILABLE_MISSIONS } from '../sim/missionEngine.js';
@@ -86,6 +87,10 @@ export function mountFlightRoom(container) {
       <div class="label-cap">Điều khiển bằng</div>
       <div style="font-size:13.5px;font-weight:700;margin-top:2px;" id="hud-source">⌨ Bàn phím</div>
       <div style="font-size:12px;color:var(--gr);font-weight:600;margin:2px 0 8px;" id="hud-signal">● Đang nhận tín hiệu</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;background:#f3f5f8;border-radius:6px;padding:4px 7px;margin-bottom:7px;">
+        <span id="hud-drone-src" style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Drone chuẩn Pascal</span>
+        <button type="button" id="btn-std-drone" style="display:none;border:none;background:none;color:var(--bl);font-weight:700;font-size:11px;padding:0;cursor:pointer;">Dùng chuẩn</button>
+      </div>
       <div id="hud-render-mode" style="display:none;font-size:11px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:4px 7px;margin-bottom:8px;" title="Để dùng WebGL 3D, vào Cài đặt Chrome/Edge -> Hệ thống -> Bật 'Dùng tăng tốc phần cứng' rồi khởi động lại trình duyệt.">Chế độ nhẹ (không WebGL)</div>
       <button type="button" class="btn g sm" id="btn-gp-modal" style="width:100%;">🎮 Chỉnh tay cầm game</button>
     </div>
@@ -132,7 +137,29 @@ export function mountFlightRoom(container) {
   container.appendChild(root);
 
   const canvasHost = root.querySelector('#flight-canvas-host');
-  const physics = createDronePhysics();
+  const appSt = getState();
+  const droneSource = appSt.activeDroneSource || 'standard';
+  let physicsOpts = {};
+  let sourceLabel = 'Drone chuẩn Pascal';
+  let activeFaults = {};
+
+  if (droneSource === 'workshop') {
+    const bs = getBuildState();
+    physicsOpts = { massG: getBuildMassG() };
+    activeFaults = { ...bs.faults };
+    const fCount = Object.values(activeFaults).filter(Boolean).length;
+    sourceLabel = fCount ? `Drone xưởng (${fCount} lỗi)` : 'Drone xưởng (chuẩn)';
+  } else if (droneSource === 'custom-esp32' && appSt.selectedEsp32Config) {
+    const cfg = appSt.selectedEsp32Config;
+    physicsOpts = {
+      massG: cfg.totalMassG,
+      maxThrustPerMotorG: Math.max(20, cfg.thrustG / 4),
+    };
+    sourceLabel = `ESP32 tự phối (${cfg.totalMassG}g)`;
+  }
+
+  const physics = createDronePhysics(physicsOpts);
+  physics.setFaults(activeFaults);
   const mission = createMissionEngine('bai-1');
   let sceneCtrl = null;
 
@@ -431,6 +458,48 @@ export function mountFlightRoom(container) {
   const alertStack = root.querySelector('#alert-stack');
   const fpsLabel = root.querySelector('#fps-label');
 
+  const hudDroneSrc = root.querySelector('#hud-drone-src');
+  const btnStdDrone = root.querySelector('#btn-std-drone');
+  if (hudDroneSrc) hudDroneSrc.textContent = sourceLabel;
+  if (btnStdDrone && droneSource !== 'standard') {
+    btnStdDrone.style.display = 'inline';
+    btnStdDrone.addEventListener('click', () => {
+      setActiveDroneSource('standard');
+      physics.setFaults({});
+      hudDroneSrc.textContent = 'Drone chuẩn Pascal';
+      btnStdDrone.style.display = 'none';
+      const oldBox = root.querySelector('#fault-banner-box');
+      if (oldBox) oldBox.remove();
+      doReset();
+    });
+  }
+
+  let faultShownKey = null;
+  function showFaultBox(ft) {
+    if (!ft || faultShownKey === ft.key) return;
+    faultShownKey = ft.key;
+    const old = root.querySelector('#fault-banner-box');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'fault-banner-box';
+    box.className = 'card';
+    box.style.cssText = 'position:absolute;right:16px;top:365px;width:268px;padding:12px 14px;border-left:5px solid var(--rd);z-index:25;background:#fff;';
+    box.innerHTML = `
+      <b style="color:var(--rd);display:block;font-size:13px;margin-bottom:3px;">🔧 ${ft.title}</b>
+      <p style="margin:0 0 8px;font-size:12px;color:#2c3843;">${ft.reason}</p>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn o sm" id="ft-fix" style="flex:1;font-size:12px;padding:6px 8px;">Quay lại Xưởng (B${ft.step})</button>
+        <button type="button" class="btn g sm" id="ft-close" style="font-size:12px;padding:6px 8px;">Đóng</button>
+      </div>
+    `;
+    box.querySelector('#ft-fix').addEventListener('click', () => {
+      setRequestedBuildStep(ft.step);
+      window.location.hash = '#/lap-rap';
+    });
+    box.querySelector('#ft-close').addEventListener('click', () => box.remove());
+    root.appendChild(box);
+  }
+
   refreshMissionHeader();
   if (!getState().seenFlightGuide) {
     openGuideModal();
@@ -597,6 +666,7 @@ export function mountFlightRoom(container) {
         mode,
         isKeyboard: inp.isKeyboard,
       });
+      if (st.faultTriggered) showFaultBox(st.faultTriggered);
       const ms = mission.update(st, dt);
 
       if ((ms.completed || ms.failed) && !resultShownForRun) {

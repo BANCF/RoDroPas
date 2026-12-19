@@ -7,6 +7,7 @@ import { mountFlightRoom } from './pages/flightRoom.js';
 import { mountRobotRoom } from './pages/robotRoom.js';
 import { mountPartsRoom } from './pages/partsRoom.js';
 import { mountAssemblyRoom } from './pages/assemblyRoom.js';
+import { mountBenchTestRoom } from './pages/benchTestRoom.js';
 import { isRoomUnlocked, subscribe } from './state/progress.js';
 
 const app = document.getElementById('app');
@@ -61,19 +62,7 @@ function renderRoute() {
     cleanupCurrentPage = mountAssemblyRoom(app);
   } else if (route === 'kiem-tra') {
     app.appendChild(renderSafetyBanner('bar'));
-    app.appendChild(
-      renderComingSoonPage({
-        badge: 'Bản 2 · D06',
-        title: 'Bàn kiểm tra an toàn (sắp mở)',
-        desc: '4 phép thử an toàn khi chưa gắn cánh sẽ được triển khai cùng mã việc D06.',
-        items: [
-          'Bật tay cầm khi công tắc khóa đang BẬT → động cơ không quay.',
-          'Đẩy ga lên rồi mới bật công tắc khóa → động cơ không quay.',
-          'Đang quay gạt công tắc sang TẮT → dừng ngay.',
-          'Đang quay bấm Tắt tay cầm → dừng trong khoảng nửa giây.',
-        ],
-      })
-    );
+    cleanupCurrentPage = mountBenchTestRoom(app);
   } else if (route === 'phong-bay') {
     cleanupCurrentPage = mountFlightRoom(app);
   } else if (route === 'robot') {

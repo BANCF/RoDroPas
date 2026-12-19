@@ -15,3 +15,4 @@
 | 19/12/2026 | Antigravity | D15: Trình sửa sa bàn của thầy — `src/robot/fieldStore.js` và `src/ui/fieldEditorModal.js` (tải ảnh, đặt xuất phát & hướng, thêm điểm, kéo vẽ vật cản, lưu/xuất `sa-ban.json`) | Chờ thầy Bằng |
 | 19/12/2026 | Antigravity | D04: Phòng linh kiện 3D (`src/three/partsViewer.js`, `src/pages/partsRoom.js`) đủ 8 linh kiện / 16 câu hỏi mở Phòng 2 + thư viện khoa học **6 mẫu Drone ESP32** (`src/data/mau-drone-esp32.json`) & **Bộ phối ghép Module ESP32** | Chờ thầy Bằng |
 | 19/12/2026 | Antigravity | D05: Xưởng lắp ráp 10 bước (`src/state/droneBuild.js`, `src/pages/assemblyRoom.js`), bàn cân cộng dồn `77,5 g`, nối dây màu vào chân ESP32, nút Gợi ý, báo sai ngay | Chờ thầy Bằng |
+| 19/12/2026 | Antigravity | D06: Chế độ Lắp tự do đủ 9 lỗi thực tế + hậu quả vật lý trong `dronePhysics.js` + nút quay lại đúng bước sửa ở Xưởng + bay thử cấu hình ESP32 tự phối + **Bàn kiểm tra an toàn 4 phép thử** `src/pages/benchTestRoom.js` | Chờ thầy Bằng |
