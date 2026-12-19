@@ -76,6 +76,9 @@ export function createFlightGuideModal({ onClose }) {
     </div>
 
     <div class="guide-note">
+      <b>2 chế độ bay (chuyển ở góc trên phải):</b><br/>
+      • <b>Thi đấu (Giữ cao — chuẩn Enjoy AI Mode 2):</b> giữ <kbd>W</kbd> bay lên, <b>buông phím tự giữ độ cao</b>, giữ <kbd>S</kbd> hạ cánh nhẹ. Góc nghiêng mượt phù hợp sân <b>3 × 3 m</b>.<br/>
+      • <b>Tự chế (ANGLE thuần):</b> giống drone ESP-FC thật của đội — tự giữ ga bằng tay (giữa 1500 là đứng lơ lửng).<br/>
       <b>Mẹo nhìn hướng:</b> 2 vòng bảo vệ màu <span style="color:#d95712;font-weight:700;">cam</span> là <b>phía trước (đầu drone)</b>. Luôn bay dưới <b>1,5 m</b> và hạ cánh trước khi hết <b>3 phút pin</b>.
     </div>
 

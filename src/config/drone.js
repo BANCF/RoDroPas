@@ -73,8 +73,19 @@ export const FLIGHT_PHYSICS = {
   maxThrustPerMotorG: 35, // ước tính (tổng 140 g)
   motorLagS: 0.03, // ước tính
   maxTiltDeg: 55, // mặc định chế độ ANGLE của Betaflight
-  angleStickMaxTiltDeg: 28, // góc nghiêng tối đa thân thiện cho học sinh lớp 6 trong phòng bay
-  maxYawRateDegS: 200, // ước tính
+  angleStickMaxTiltDeg: 22, // góc nghiêng tối đa chế độ tự chế ANGLE thuần
+  competitionMaxTiltDeg: 16, // góc nghiêng tối đa chế độ thi đấu trong nhà (sân 3 × 3 m, Enjoy AI)
+  manualMaxTiltDeg: 22, // góc nghiêng tối đa chế độ tự chế ANGLE thuần
+  maxYawRateDegS: 200, // ước tính (tay cầm tối đa)
+  keyboardYawRateDegS: 115, // tốc độ xoay mượt khi dùng phím A/D
+  altHoldClimbRateMs: 1.0, // tốc độ bay lên tối đa chế độ Thi đấu (Giữ độ cao)
+  altHoldDescendRateMs: 0.72, // tốc độ hạ xuống mượt (hạ cánh nhẹ < 0,5 m/s)
+  altHoldKp: 4.5, // ước tính — PID giữ độ cao (tới hạn damping, không vọt)
+  altHoldKd: 3.4, // ước tính — PID giữ độ cao
+  groundEffectHeightM: 0.25, // hiệu ứng đệm khí sát mặt đất
+  groundEffectGain: 0.08, // ước tính
+  stickExpo: 0.35, // đường cong expo mượt quanh tâm cần (chuẩn thi đấu)
+  hoverThrottleNorm: 0.554, // điểm treo ~77,5 g / 140 g, dùng cho Throttle Expo chế độ tự chế
   flightDurationS: 180, // 3 phút theo quy định an toàn của đội
   crashSpeedMs: 2.0, // chạm đất nhanh hơn 2 m/s tính là rơi
   crashTiltNearGroundDeg: 80, // nghiêng quá 80° sát đất tính là rơi
@@ -82,6 +93,7 @@ export const FLIGHT_PHYSICS = {
   fixedDt: 1 / 500, // bước thời gian cố định 1/500 giây
   gravity: 9.81,
   linearDrag: 0.85, // ước tính — lực cản không khí (giữ quán tính trôi tự nhiên)
+  competitionLinearDrag: 1.05, // lực cản sân trong nhà 3 × 3 m
   verticalDrag: 0.55, // ước tính
   // Bộ điều khiển PID cho chế độ ANGLE
   pidRollPitch: { kp: 5.2, ki: 0.15, kd: 1.4 }, // ước tính

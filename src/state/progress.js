@@ -16,6 +16,7 @@ function createDefaultState() {
     teacherUnlockAll: false,
     lowGraphics: false,
     seenFlightGuide: false,
+    flightMode: 'competition', // 'competition' (Mode 2 Giữ độ cao chuẩn Enjoy AI) | 'manual' (ANGLE thuần)
     rooms: {
       linhKien: { done: false, passedParts: [] },
       lapRap: { done: false, currentStep: 1 },
@@ -109,6 +110,13 @@ export function toggleLowGraphics() {
 export function markFlightGuideSeen() {
   if (state.seenFlightGuide) return;
   state.seenFlightGuide = true;
+  emit();
+}
+
+export function setFlightMode(mode) {
+  const next = mode === 'manual' ? 'manual' : 'competition';
+  if (state.flightMode === next) return;
+  state.flightMode = next;
   emit();
 }
 

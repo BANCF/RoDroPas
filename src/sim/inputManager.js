@@ -1,9 +1,12 @@
 /**
- * Quản lý đầu vào hợp nhất 5 kênh giống tay cầm thật (02-so-lieu-drone.md mục 4):
+ * Quản lý đầu vào hợp nhất 5 kênh giống tay cầm Mode 2 thật (02-so-lieu-drone.md mục 4):
  * ngang (0), doc (1), ga (2), xoay (3), khoa (4)
- * Hỗ trợ:
- * 1. Bàn phím: W/S ga, A/D xoay, phím mũi tên tiến/lùi/trái/phải, Space khóa, R đặt lại, C camera, Esc tạm dừng.
- * 2. Tay cầm game (PS, Xbox) qua Gamepad API, có cấu hình chọn trục, đảo chiều, vùng chết.
+ *
+ * Hỗ trợ 2 chế độ bay:
+ * - 'competition' (Thi đấu · Mode 2 Giữ độ cao chuẩn Enjoy AI):
+ *   cần trái ở giữa (1500) = giữ độ cao, đẩy lên = bay lên, kéo xuống = hạ cánh.
+ * - 'manual' (Tự chế · ANGLE thuần đúng docs/02-so-lieu-drone.md và 04_TayCam.ino):
+ *   ga 1000 = tắt, kéo lên = tăng ga tối đa 1800.
  */
 import { CONTROLLER } from '../config/drone.js';
 import { getGamepadConfig } from '../state/progress.js';
@@ -18,6 +21,11 @@ function applyDeadzone(val, deadzone) {
   return (sign * (Math.abs(val) - deadzone)) / (1 - deadzone);
 }
 
+function moveToward(cur, target, maxDelta) {
+  if (Math.abs(target - cur) <= maxDelta) return target;
+  return cur + Math.sign(target - cur) * maxDelta;
+}
+
 export function createInputManager({ onReset, onToggleCamera, onTogglePause, onToggleGuide } = {}) {
   const keys = new Set();
   const channels = {
@@ -30,6 +38,12 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
 
   let keyboardGa = CONTROLLER.gaMin;
   let keyboardKhoa = CONTROLLER.min;
+  // Giá trị cần mượt cho bàn phím (-1..1) tránh giật bậc 0 -> ±450
+  let kbRoll = 0;
+  let kbPitch = 0;
+  let kbYaw = 0;
+  let kbClimb = 0;
+
   let source = 'keyboard'; // 'keyboard' | 'gamepad'
   let gamepadName = '';
   let rawAxes = [];
@@ -92,18 +106,22 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
     return null;
   }
 
-  function resetKeyboardThrottle() {
-    keyboardGa = CONTROLLER.gaMin;
+  function resetKeyboardThrottle(mode = 'competition') {
+    keyboardGa = mode === 'competition' ? CONTROLLER.mid : CONTROLLER.gaMin;
     keyboardKhoa = CONTROLLER.min;
     lastGamepadSwitch = CONTROLLER.min;
+    kbRoll = 0;
+    kbPitch = 0;
+    kbYaw = 0;
+    kbClimb = 0;
     channels.ngang = CONTROLLER.mid;
     channels.doc = CONTROLLER.mid;
-    channels.ga = CONTROLLER.gaMin;
+    channels.ga = keyboardGa;
     channels.xoay = CONTROLLER.mid;
     channels.khoa = CONTROLLER.min;
   }
 
-  function update(dt) {
+  function update(dt, mode = 'competition') {
     const gp = getActiveGamepad();
     let gpActive = false;
 
@@ -114,12 +132,10 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
       const gpCfg = getGamepadConfig();
       const dz = gpCfg.deadzone ?? 0.08;
 
-      // Đọc 4 trục đã cấu hình
       const readAxis = (key) => {
         const aCfg = gpCfg.axes[key];
         const raw = rawAxes[aCfg.index] ?? 0;
-        const val = applyDeadzone(aCfg.invert ? -raw : raw, dz);
-        return val;
+        return applyDeadzone(aCfg.invert ? -raw : raw, dz);
       };
 
       const gpNgang = readAxis('ngang');
@@ -150,7 +166,7 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
         Math.abs(gpNgang) > 0.02 ||
         Math.abs(gpDoc) > 0.02 ||
         Math.abs(gpXoay) > 0.02 ||
-        gpGaRaw > 0.02;
+        Math.abs(gpGaRaw) > 0.02;
 
       if (anyGpMove || gpActive) {
         source = 'gamepad';
@@ -161,13 +177,27 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
       if (source === 'gamepad') {
         channels.ngang = Math.round(clamp(CONTROLLER.mid + gpNgang * 500, 1000, 2000));
         channels.doc = Math.round(clamp(CONTROLLER.mid + gpDoc * 500, 1000, 2000));
-        // Ga: 0 hoặc kéo xuống là 1000, đẩy lên mới tăng (tối đa GA_MAX_BEGINNER = 1800)
-        const gaPos = clamp((gpGaRaw + 1) / 2, 0, 1);
-        channels.ga = Math.round(
-          clamp(1000 + gaPos * (CONTROLLER.gaMaxBeginner - 1000), 1000, CONTROLLER.gaMaxBeginner)
-        );
         channels.xoay = Math.round(clamp(CONTROLLER.mid + gpXoay * 500, 1000, 2000));
         channels.khoa = lastGamepadSwitch;
+
+        if (mode === 'competition') {
+          // Chuẩn Mode 2 giữ độ cao: giữa (0) = 1500, lên (+1) = 2000, xuống (-1) = 1000
+          channels.ga = Math.round(clamp(CONTROLLER.mid + gpGaRaw * 500, 1000, 2000));
+        } else {
+          // Khớp 100% tai-nguyen/code-tay-cam/04_TayCam.ino:
+          // buông tay hoặc kéo xuống (<= 0) là 1000, đẩy lên mới tăng (tối đa 1800)
+          if (gpGaRaw <= 0) {
+            channels.ga = CONTROLLER.gaMin;
+          } else {
+            channels.ga = Math.round(
+              clamp(
+                CONTROLLER.gaMin + gpGaRaw * (CONTROLLER.gaMaxBeginner - CONTROLLER.gaMin),
+                CONTROLLER.gaMin,
+                CONTROLLER.gaMaxBeginner
+              )
+            );
+          }
+        }
       }
     } else {
       gamepadName = '';
@@ -178,31 +208,42 @@ export function createInputManager({ onReset, onToggleCamera, onTogglePause, onT
     }
 
     if (source === 'keyboard') {
-      // W/S tăng giảm ga mượt; giới hạn 1800 khi mới tập
-      const gaRate = 580; // đơn vị/giây
-      if (keys.has('KeyW')) {
-        keyboardGa = clamp(keyboardGa + gaRate * dt, CONTROLLER.gaMin, CONTROLLER.gaMaxBeginner);
-      } else if (keys.has('KeyS')) {
-        keyboardGa = clamp(keyboardGa - gaRate * 1.3 * dt, CONTROLLER.gaMin, CONTROLLER.gaMaxBeginner);
+      // Làm mượt phím bấm (ramp ~0.12 s, hồi tâm ~0.08 s)
+      const yawTarget = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const rollTarget = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+      const pitchTarget = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
+
+      kbRoll = moveToward(kbRoll, rollTarget, (rollTarget === 0 ? 12 : 8.5) * dt);
+      kbPitch = moveToward(kbPitch, pitchTarget, (pitchTarget === 0 ? 12 : 8.5) * dt);
+      kbYaw = moveToward(kbYaw, yawTarget, (yawTarget === 0 ? 12 : 8.5) * dt);
+
+      if (mode === 'competition') {
+        const climbTarget = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+        kbClimb = moveToward(kbClimb, climbTarget, (climbTarget === 0 ? 14 : 9) * dt);
+        channels.ga = Math.round(CONTROLLER.mid + kbClimb * 420);
+      } else {
+        // Tự chế: W/S chỉnh ga 1000..1800, chậm hơn quanh vùng treo (1480..1620)
+        const inHoverBand = keyboardGa >= 1480 && keyboardGa <= 1620;
+        const rateUp = inHoverBand ? 200 : 380;
+        const rateDown = inHoverBand ? 220 : 480;
+        if (keys.has('KeyW')) {
+          keyboardGa = clamp(keyboardGa + rateUp * dt, CONTROLLER.gaMin, CONTROLLER.gaMaxBeginner);
+        } else if (keys.has('KeyS')) {
+          keyboardGa = clamp(keyboardGa - rateDown * dt, CONTROLLER.gaMin, CONTROLLER.gaMaxBeginner);
+        }
+        channels.ga = Math.round(keyboardGa);
       }
 
-      const yawTarget =
-        (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-      const rollTarget =
-        (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
-      const pitchTarget =
-        (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
-
-      channels.ga = Math.round(keyboardGa);
-      channels.xoay = Math.round(CONTROLLER.mid + yawTarget * 450);
-      channels.ngang = Math.round(CONTROLLER.mid + rollTarget * 450);
-      channels.doc = Math.round(CONTROLLER.mid + pitchTarget * 450);
+      channels.xoay = Math.round(CONTROLLER.mid + kbYaw * 480);
+      channels.ngang = Math.round(CONTROLLER.mid + kbRoll * 480);
+      channels.doc = Math.round(CONTROLLER.mid + kbPitch * 480);
       channels.khoa = keyboardKhoa;
     }
 
     return {
       channels,
       source,
+      isKeyboard: source === 'keyboard',
       gamepadConnected: Boolean(gp),
       gamepadName,
       rawAxes,

@@ -1,5 +1,5 @@
 import { FLIGHT_PHYSICS, SAFETY_NOTICE } from '../config/drone.js';
-import { getState, setLowGraphics, getBestStars, saveMissionStars, markFlightGuideSeen } from '../state/progress.js';
+import { getState, setLowGraphics, getBestStars, saveMissionStars, markFlightGuideSeen, setFlightMode } from '../state/progress.js';
 import { createDronePhysics } from '../sim/dronePhysics.js';
 import { createInputManager } from '../sim/inputManager.js';
 import { createMissionEngine, AVAILABLE_MISSIONS } from '../sim/missionEngine.js';
@@ -78,6 +78,11 @@ export function mountFlightRoom(container) {
       </div>
       <div style="font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;" id="hud-battery">3:00</div>
       <div class="bat-bar"><i id="hud-bat-fill" style="width:100%;"></i></div>
+      <div class="label-cap">Chế độ bay</div>
+      <div style="display:flex;gap:4px;margin:4px 0 9px;background:#eceff2;padding:3px;border-radius:8px;">
+        <button type="button" class="mission-chip" id="mode-comp" style="flex:1;border:none;font-size:11px;padding:4px 4px;">Thi đấu (Giữ cao)</button>
+        <button type="button" class="mission-chip" id="mode-manual" style="flex:1;border:none;font-size:11px;padding:4px 4px;">Tự chế (ANGLE)</button>
+      </div>
       <div class="label-cap">Điều khiển bằng</div>
       <div style="font-size:13.5px;font-weight:700;margin-top:2px;" id="hud-source">⌨ Bàn phím</div>
       <div style="font-size:12px;color:var(--gr);font-weight:600;margin:2px 0 8px;" id="hud-signal">● Đang nhận tín hiệu</div>
@@ -200,7 +205,7 @@ export function mountFlightRoom(container) {
     resultShownForRun = false;
     physics.reset();
     mission.reset();
-    input.resetKeyboardThrottle();
+    input.resetKeyboardThrottle(getState().flightMode);
     if (sceneCtrl) sceneCtrl.clearTrail();
   }
 
@@ -209,7 +214,7 @@ export function mountFlightRoom(container) {
     resultShownForRun = false;
     mission.setMission(id);
     physics.reset();
-    input.resetKeyboardThrottle();
+    input.resetKeyboardThrottle(getState().flightMode);
     if (sceneCtrl) sceneCtrl.clearTrail();
     refreshMissionHeader();
   }
@@ -382,6 +387,22 @@ export function mountFlightRoom(container) {
     onToggleGuide: toggleGuideModal,
   });
 
+  const btnModeComp = root.querySelector('#mode-comp');
+  const btnModeManual = root.querySelector('#mode-manual');
+  const updateModeBtns = () => {
+    const mode = getState().flightMode || 'competition';
+    btnModeComp.className = mode === 'competition' ? 'mission-chip on' : 'mission-chip';
+    btnModeManual.className = mode === 'manual' ? 'mission-chip on' : 'mission-chip';
+  };
+  updateModeBtns();
+  const switchFlightMode = (nextMode) => {
+    setFlightMode(nextMode);
+    updateModeBtns();
+    doReset();
+  };
+  btnModeComp.addEventListener('click', () => switchFlightMode('competition'));
+  btnModeManual.addEventListener('click', () => switchFlightMode('manual'));
+
   btnLowGfx.addEventListener('click', () => {
     const next = !getState().lowGraphics;
     setLowGraphics(next);
@@ -490,32 +511,46 @@ export function mountFlightRoom(container) {
 
     updateMissionProgressUI(ms);
 
-    // Thanh gợi ý từng bước trực tiếp theo trạng thái bay
+    // Thanh gợi ý từng bước trực tiếp theo trạng thái bay & chế độ
+    const curMode = getState().flightMode || 'competition';
     if (liveTip) {
       if (st.crashed) {
         liveTip.textContent = 'Nhấn R để đặt lại drone và thử lại';
       } else if (!st.armed) {
-        liveTip.textContent =
-          inp.channels.ga > 1020
-            ? 'Giữ S để hạ ga về 0 rồi nhấn Space mở khóa'
-            : 'Nhấn Space để mở khóa động cơ (nhấn H để xem hướng dẫn)';
+        if (curMode === 'competition') {
+          liveTip.textContent =
+            inp.channels.ga > 1525
+              ? 'Buông phím W rồi nhấn Space để mở khóa'
+              : 'Chế độ Thi đấu (Mode 2): Nhấn Space để mở khóa động cơ';
+        } else {
+          liveTip.textContent =
+            inp.channels.ga > 1020
+              ? 'Giữ S để hạ ga về 0 rồi nhấn Space mở khóa'
+              : 'Chế độ Tự chế (ANGLE): Nhấn Space để mở khóa động cơ';
+        }
       } else if (!st.isAirborne && st.altitudeM < 0.08) {
-        liveTip.textContent = 'Nhấn giữ W để tăng ga cất cánh!';
+        liveTip.textContent =
+          curMode === 'competition'
+            ? 'Giữ W bay lên, buông W để giữ độ cao ổn định!'
+            : 'Giữ W để tăng ga cất cánh (tự giữ ga bằng tay)!';
       } else if (ms.id === 'bai-1') {
         liveTip.textContent = ms.b1ReachedAlt
-          ? 'Đã đạt 0,5 m! Giữ S nhẹ để hạ cánh từ từ'
+          ? 'Đã đạt 0,5 m! Giữ S nhẹ để hạ cánh từ từ (< 0,5 m/s)'
           : 'Tiếp tục giữ W lên trên vòng 0,5 m';
       } else if (ms.id === 'bai-2') {
         liveTip.textContent = ms.b2InsideZone
-          ? 'Tuyệt vời! Nhấp nhẹ phím mũi tên để giữ trong vòng xanh'
-          : 'Dùng ↑ ↓ ← → và W/S để đưa drone vào vòng 1 m (cao 0,5–1,5 m)';
+          ? 'Tuyệt vời! Nhấp nhẹ ↑↓←→ để giữ trong vòng xanh'
+          : 'Dùng ↑↓←→ và W/S để đưa drone vào vòng 1 m (cao 0,5–1,5 m)';
       } else if (ms.id === 'bai-3') {
         liveTip.textContent =
           ms.b3NextCorner <= 4
-            ? `Dùng ↑ ↓ ← → bay tới cọc số ${ms.b3NextCorner} đang nhấp nháy`
+            ? `Dùng ↑↓←→ bay tới cọc số ${ms.b3NextCorner} đang nhấp nháy`
             : 'Đủ 4 cọc rồi! Giữ S hạ cánh nhẹ để hoàn thành';
       } else {
-        liveTip.textContent = 'W/S: ga · A/D: xoay · ↑↓←→: di chuyển · Vòng cam là đầu drone';
+        liveTip.textContent =
+          curMode === 'competition'
+            ? 'Buông W/S tự giữ độ cao · ↑↓←→ di chuyển · Vòng cam là đầu drone'
+            : 'W/S: ga · A/D: xoay · ↑↓←→: di chuyển · Vòng cam là đầu drone';
       }
     }
 
@@ -551,13 +586,17 @@ export function mountFlightRoom(container) {
       fpsAccum = 0;
     }
 
-    const inp = input.update(dt);
+    const mode = getState().flightMode || 'competition';
+    const inp = input.update(dt, mode);
     if (gamepadModal) {
       gamepadModal.updateLive(inp);
     }
 
     if (!paused) {
-      const st = physics.update(inp.channels, inp.signalLost, dt);
+      const st = physics.update(inp.channels, inp.signalLost, dt, {
+        mode,
+        isKeyboard: inp.isKeyboard,
+      });
       const ms = mission.update(st, dt);
 
       if ((ms.completed || ms.failed) && !resultShownForRun) {

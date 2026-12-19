@@ -22,10 +22,32 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+function applyExpo(x, expo) {
+  return x * (1 - expo) + x * x * x * expo;
+}
+
+/**
+ * Throttle Expo cho chế độ tự chế (ANGLE thuần):
+ * Làm phẳng độ dốc quanh điểm treo (hoverThrottleNorm) để học sinh chỉnh ga tinh tế.
+ */
+function applyThrottleExpo(normGa, hoverNorm) {
+  const x = clamp(normGa, 0, 1);
+  if (x <= 0) return 0;
+  // Đường cong bậc 3 mượt giữ f(0)=0, f(1)=1, và giảm độ dốc quanh x=hoverNorm
+  const d = x - hoverNorm;
+  const shaped = hoverNorm + d * (0.55 + 0.45 * Math.min(1, (d * d) / 0.2));
+  return clamp(shaped, 0, 1);
+}
+
 export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
   const cfg = FLIGHT_PHYSICS;
   const maxThrustTotalN = (4 * cfg.maxThrustPerMotorG * 0.001) * cfg.gravity;
   const maxThrustPerMotorN = (cfg.maxThrustPerMotorG * 0.001) * cfg.gravity;
+  const hoverThrustNorm = clamp(
+    (massG * 0.001 * cfg.gravity) / maxThrustTotalN,
+    0.2,
+    0.9
+  );
 
   const state = {
     massG,
@@ -61,6 +83,9 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     crashed: false,
     crashReason: '',
     // Thống kê bay
+    flightMode: 'manual',
+    targetAltitudeM: 0,
+    altHoldActive: false,
     batteryRemainingS: cfg.flightDurationS,
     batteryEmpty: false,
     overAltitude: false,
@@ -103,6 +128,8 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     state.crashed = false;
     state.crashReason = '';
     state.batteryRemainingS = cfg.flightDurationS;
+    state.targetAltitudeM = 0;
+    state.altHoldActive = false;
     state.batteryEmpty = false;
     state.overAltitude = false;
     state.isAirborne = false;
@@ -113,12 +140,13 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     accumulator = 0;
   }
 
-  function evaluateArming(channels, signalLost) {
+  function evaluateArming(channels, signalLost, mode) {
     state.signalLost = Boolean(signalLost);
 
     if (signalLost) {
       if (state.armed) {
         state.armed = false;
+        state.altHoldActive = false;
       }
       state.armStatus = 'SIGNAL_LOST';
       state.armWarning = 'Mất sóng quá 0,4 giây! Động cơ đã dừng.';
@@ -126,13 +154,19 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     }
 
     const switchOn = channels.khoa >= CONTROLLER.armThreshold;
-    const throttleLow = channels.ga <= CONTROLLER.gaArmMax;
+    // Ở chế độ Thi đấu (Mode 2 Giữ độ cao): cần trái ở giữa (~1500) hoặc kéo xuống đều an toàn để mở khóa
+    // Ở chế độ Tự chế (ANGLE thuần): bắt buộc ga <= 1020 theo docs/02-so-lieu-drone.md
+    const throttleLow =
+      mode === 'competition'
+        ? channels.ga <= CONTROLLER.mid + 25
+        : channels.ga <= CONTROLLER.gaArmMax;
 
     if (!switchOn) {
       state.hasSeenDisarmed = true;
       state.armBlockedUntilDisarm = false;
       if (state.armed) {
         state.armed = false;
+        state.altHoldActive = false;
       }
       state.armStatus = 'LOCKED';
       state.armWarning = '';
@@ -142,6 +176,7 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     // switchOn === true
     if (state.crashed) {
       state.armed = false;
+      state.altHoldActive = false;
       state.armStatus = 'LOCKED';
       state.armWarning = 'Drone đã rơi. Nhấn R để đặt lại.';
       return;
@@ -158,17 +193,25 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     if (!state.armed) {
       if (state.armBlockedUntilDisarm) {
         state.armStatus = 'LOCKED';
-        state.armWarning = 'Hãy gạt công tắc về TẮT, đưa ga về 0 rồi BẬT lại.';
+        state.armWarning =
+          mode === 'competition'
+            ? 'Hãy gạt công tắc về TẮT, buông phím W rồi BẬT lại.'
+            : 'Hãy gạt công tắc về TẮT, đưa ga về 0 rồi BẬT lại.';
         return;
       }
       if (!throttleLow) {
         state.armBlockedUntilDisarm = true;
         state.armStatus = 'LOCKED';
-        state.armWarning = 'Không mở khóa được khi ga chưa về 0! Đưa ga xuống rồi gạt lại khóa.';
+        state.armWarning =
+          mode === 'competition'
+            ? 'Không mở khóa được khi đang đẩy tăng ga! Buông phím W rồi gạt lại khóa.'
+            : 'Không mở khóa được khi ga chưa về 0! Đưa ga xuống rồi gạt lại khóa.';
         return;
       }
       // Mở khóa hợp lệ
       state.armed = true;
+      state.targetAltitudeM = Math.max(0, state.y);
+      state.altHoldActive = false;
       state.rollInt = 0;
       state.pitchInt = 0;
       state.armStatus = 'ARMED';
@@ -179,8 +222,9 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     }
   }
 
-  function stepFixed(channels, signalLost, dt) {
-    evaluateArming(channels, signalLost);
+  function stepFixed(channels, signalLost, dt, mode, isKeyboard) {
+    state.flightMode = mode;
+    evaluateArming(channels, signalLost, mode);
 
     if (state.armed) {
       state.batteryRemainingS = Math.max(0, state.batteryRemainingS - dt);
@@ -194,21 +238,69 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     let targetM4 = 0;
 
     if (state.armed && !state.crashed) {
-      const gaNorm = clamp(
-        (channels.ga - CONTROLLER.gaMin) / (CONTROLLER.max - CONTROLLER.gaMin),
-        0,
-        1
-      );
-      const rollStick = clamp((channels.ngang - CONTROLLER.mid) / 500, -1, 1); // +1 phải
-      const pitchStick = clamp((channels.doc - CONTROLLER.mid) / 500, -1, 1); // +1 tiến
-      const yawStick = clamp((channels.xoay - CONTROLLER.mid) / 500, -1, 1); // +1 xoay phải
+      const rollStick = applyExpo(clamp((channels.ngang - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 phải
+      const pitchStick = applyExpo(clamp((channels.doc - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 tiến
+      const yawStick = applyExpo(clamp((channels.xoay - CONTROLLER.mid) / 500, -1, 1), cfg.stickExpo); // +1 xoay phải
+
+      let gaNorm = 0;
+      let mixerActive = 1;
+
+      if (mode === 'competition') {
+        // Chuẩn thi đấu Mode 2 Giữ độ cao (kiến trúc AltHold chuẩn ArduPilot / DJI / Enjoy AI):
+        // - Khi đẩy W/S (|gaDelta| > 20): điều khiển trực tiếp vận tốc đứng, đồng bộ targetAltitudeM
+        // - Khi buông W/S: khóa độ cao mục tiêu bằng PID
+        const gaDelta = channels.ga - CONTROLLER.mid;
+        const isManualClimb = Math.abs(gaDelta) > 20;
+        let climbCmd = 0;
+
+        if (gaDelta > 20) {
+          const u = clamp((gaDelta - 20) / 480, 0, 1);
+          climbCmd = u * cfg.altHoldClimbRateMs;
+          state.altHoldActive = true;
+          state.targetAltitudeM = clamp(state.y + state.vy * 0.12, 0, 3.0);
+        } else if (gaDelta < -20) {
+          const u = clamp((-gaDelta - 20) / 480, 0, 1);
+          climbCmd = -u * cfg.altHoldDescendRateMs;
+          state.targetAltitudeM = clamp(state.y + state.vy * 0.12, 0, 3.0);
+          if (state.y <= GROUND_Y + 0.004) {
+            state.altHoldActive = false;
+            state.targetAltitudeM = 0;
+          }
+        }
+
+        if (state.altHoldActive) {
+          const tiltCos = Math.max(0.75, Math.cos(state.roll) * Math.cos(state.pitch));
+          const accCmd = isManualClimb
+            ? cfg.altHoldKd * (climbCmd - state.vy)
+            : cfg.altHoldKp * (state.targetAltitudeM - state.y) - cfg.altHoldKd * state.vy;
+          const requiredAccel = clamp(cfg.gravity + accCmd, 0.25 * cfg.gravity, 1.75 * cfg.gravity);
+          const totalThrustNeeded = (state.massKg * requiredAccel) / tiltCos;
+          gaNorm = clamp(totalThrustNeeded / maxThrustTotalN, 0.05, 0.92);
+        } else {
+          gaNorm = 0;
+          mixerActive = 0;
+        }
+      } else {
+        // Chế độ tự chế (ANGLE thuần đúng docs/02-so-lieu-drone.md)
+        const rawGa = clamp(
+          (channels.ga - CONTROLLER.gaMin) / (CONTROLLER.max - CONTROLLER.gaMin),
+          0,
+          1
+        );
+        gaNorm = applyThrottleExpo(rawGa, hoverThrustNorm);
+        mixerActive = rawGa > 0.03 ? 1 : 0;
+      }
 
       // Chế độ ANGLE: cần ngang/dọc -> góc nghiêng mong muốn
-      // Khi buông cần, targetRoll = 0 và targetPitch = 0 => tự về thăng bằng, KHÔNG giữ vị trí
-      const maxAngleRad = cfg.angleStickMaxTiltDeg * DEG2RAD;
+      // Khi buông cần, targetRoll = 0 và targetPitch = 0 => tự về thăng bằng, KHÔNG giữ vị trí GPS
+      const maxTiltDeg =
+        mode === 'competition' ? cfg.competitionMaxTiltDeg : cfg.manualMaxTiltDeg;
+      const maxAngleRad = maxTiltDeg * DEG2RAD;
+      const maxYawDegS = isKeyboard ? cfg.keyboardYawRateDegS : cfg.maxYawRateDegS;
+
       const targetRoll = -rollStick * maxAngleRad; // cần phải (+1) -> nghiêng phải (roll < 0)
       const targetPitch = -pitchStick * maxAngleRad; // cần tiến (+1) -> chúc mũi xuống (pitch < 0)
-      const targetYawRate = -yawStick * cfg.maxYawRateDegS * DEG2RAD; // cần xoay phải (+1) -> yaw giảm
+      const targetYawRate = -yawStick * maxYawDegS * DEG2RAD; // cần xoay phải (+1) -> yaw giảm
 
       const rollErr = targetRoll - state.roll;
       const pitchErr = targetPitch - state.pitch;
@@ -221,39 +313,31 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
       state.prevRollErr = rollErr;
       state.prevPitchErr = pitchErr;
 
-      // Đầu ra PID (nhỏ, mượt, an toàn cho máy bay nhẹ)
-      const rollCmd =
-        clamp(
-          cfg.pidRollPitch.kp * rollErr +
-            cfg.pidRollPitch.ki * state.rollInt +
-            cfg.pidRollPitch.kd * dRoll -
-            cfg.pidRollPitch.kd * state.rollRate * 0.65,
-          -0.45,
-          0.45
-        );
-      const pitchCmd =
-        clamp(
-          cfg.pidRollPitch.kp * pitchErr +
-            cfg.pidRollPitch.ki * state.pitchInt +
-            cfg.pidRollPitch.kd * dPitch -
-            cfg.pidRollPitch.kd * state.pitchRate * 0.65,
-          -0.45,
-          0.45
-        );
+      // Đầu ra PID (mượt, ổn định)
+      const rollCmd = clamp(
+        cfg.pidRollPitch.kp * rollErr +
+          cfg.pidRollPitch.ki * state.rollInt +
+          cfg.pidRollPitch.kd * dRoll -
+          cfg.pidRollPitch.kd * state.rollRate * 0.65,
+        -0.45,
+        0.45
+      );
+      const pitchCmd = clamp(
+        cfg.pidRollPitch.kp * pitchErr +
+          cfg.pidRollPitch.ki * state.pitchInt +
+          cfg.pidRollPitch.kd * dPitch -
+          cfg.pidRollPitch.kd * state.pitchRate * 0.65,
+        -0.45,
+        0.45
+      );
       const yawErr = targetYawRate - state.yawRate;
       const yawCmd = clamp(cfg.pidYaw.kp * yawErr * 0.14, -0.35, 0.35);
 
-      // Khi ga sát 0 trên mặt đất, tắt mixer để cánh đứng yên hoặc quay idle nhẹ
-      const mixerActive = gaNorm > 0.03 ? 1 : 0;
       const rMix = rollCmd * mixerActive;
       const pMix = pitchCmd * mixerActive;
       const yMix = yawCmd * mixerActive;
 
-      // Trộn Quad X theo bảng docs/02-so-lieu-drone.md mục 2:
-      // m1: Sau phải  (CW,  +x, +z) -> +roll đẩy lên, -pitch (mũi chúi) đẩy lên, CW (+yaw torque phản lực)
-      // m2: Trước phải(CCW, +x, -z) -> +roll đẩy lên, +pitch (mũi ngửa) đẩy lên, CCW
-      // m3: Sau trái  (CCW, -x, +z) -> -roll đẩy lên, -pitch đẩy lên, CCW
-      // m4: Trước trái(CW,  -x, -z) -> -roll đẩy lên, +pitch đẩy lên, CW
+      // Trộn Quad X theo bảng docs/02-so-lieu-drone.md mục 2
       targetM1 = clamp(gaNorm + rMix - pMix + yMix, 0, 1);
       targetM2 = clamp(gaNorm + rMix + pMix - yMix, 0, 1);
       targetM3 = clamp(gaNorm - rMix - pMix - yMix, 0, 1);
@@ -309,7 +393,8 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
       state.pitch *= 0.92;
     }
 
-    // Vector lực đẩy hướng lên của thân drone xoay sang hệ thế giới (thứ tự YXZ: yaw -> pitch -> roll)
+    // Vector lực đẩy hướng lên của thân drone theo đúng ma trận R_y(yaw) * R_x(pitch) * R_z(roll) * [0, 1, 0]^T
+    // (đảm bảo vector đơn vị: lx^2 + ly^2 + lz^2 === 1)
     const cr = Math.cos(state.roll);
     const sr = Math.sin(state.roll);
     const cp = Math.cos(state.pitch);
@@ -317,12 +402,9 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     const cy = Math.cos(state.yaw);
     const sy = Math.sin(state.yaw);
 
-    // Trục +y cục bộ trong hệ thân sau pitch (X) và roll (Z):
-    // localUp = (-sin(roll)*cos(pitch), cos(roll)*cos(pitch), sin(pitch))
-    // Sau đó xoay theo yaw (Y)
-    const lx = -sr * cp;
+    const lx = -sr;
     const ly = cr * cp;
-    const lz = sp;
+    const lz = cr * sp;
 
     const wx = lx * cy + lz * sy;
     const wy = ly;
@@ -331,11 +413,17 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     let effectiveThrustN = totalThrustN;
     if (overWeight) {
       effectiveThrustN = Math.min(totalThrustN, state.massKg * cfg.gravity * 0.95);
+    } else if (state.y < cfg.groundEffectHeightM && totalThrustN > 0) {
+      // Hiệu ứng đệm khí mặt đất (Ground Effect) nhẹ
+      const geFactor =
+        1 + cfg.groundEffectGain * (1 - state.y / cfg.groundEffectHeightM);
+      effectiveThrustN *= geFactor;
     }
 
-    const ax = (wx * effectiveThrustN) / state.massKg - cfg.linearDrag * state.vx;
+    const drag = mode === 'competition' ? cfg.competitionLinearDrag : cfg.linearDrag;
+    const ax = (wx * effectiveThrustN) / state.massKg - drag * state.vx;
     const ay = (wy * effectiveThrustN) / state.massKg - cfg.gravity - cfg.verticalDrag * state.vy;
-    const az = (wz * effectiveThrustN) / state.massKg - cfg.linearDrag * state.vz;
+    const az = (wz * effectiveThrustN) / state.massKg - drag * state.vz;
 
     const prevVy = state.vy;
     const wasAirborne = state.isAirborne;
@@ -393,13 +481,15 @@ export function createDronePhysics({ massG = calcTotalMassG() } = {}) {
     state.overAltitude = state.altitudeM > cfg.maxSafeAltitudeM;
   }
 
-  function update(channels, signalLost, frameDt) {
+  function update(channels, signalLost, frameDt, options = {}) {
+    const mode = options.mode === 'competition' ? 'competition' : 'manual';
+    const isKeyboard = Boolean(options.isKeyboard);
     state.justLanded = false;
     const clampedFrameDt = Math.min(frameDt, 0.05);
     accumulator += clampedFrameDt;
     const step = cfg.fixedDt;
     while (accumulator >= step) {
-      stepFixed(channels, signalLost, step);
+      stepFixed(channels, signalLost, step, mode, isKeyboard);
       accumulator -= step;
     }
     return state;
