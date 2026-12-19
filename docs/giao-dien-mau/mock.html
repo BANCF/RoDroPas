@@ -1,0 +1,204 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Giao diện mẫu</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--mute:#5b6773;--line:#e3e6ea;--or:#ee6a24;--orl:#fdeee5;--bl:#1f6fe0;--bll:#e8f0fd;--gr:#1f9d55;--grl:#e5f5ec;--rd:#d63b30;--rdl:#fdecea;}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,sans-serif;color:var(--ink);background:#999}
+.s{width:1440px;height:900px;position:relative;overflow:hidden;background:var(--bg);margin-bottom:20px;display:flex;flex-direction:column}
+.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:28px;flex:none}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}.logo i{width:30px;height:30px;border-radius:8px;background:var(--or);display:grid;place-items:center;color:#fff;font-style:normal;font-size:16px}
+.tabs{display:flex;gap:6px;margin-left:12px}.tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--mute)}
+.tab b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--line);color:var(--mute)}
+.tab.on{background:var(--orl);color:var(--ink)}.tab.on b{background:var(--or);color:#fff}.tab.ok b{background:var(--gr);color:#fff}.tab.lock{opacity:.55}
+.me{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}.me span{width:34px;height:34px;border-radius:50%;background:var(--bll);color:var(--bl);display:grid;place-items:center;font-weight:700}
+.body{flex:1;display:flex;gap:16px;padding:16px;min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.h{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.list{width:250px;padding:16px;display:flex;flex-direction:column;gap:4px}
+.it{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:14px;font-weight:500}.it.on{background:var(--bll);font-weight:700}
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;color:#fff}.dot.ok{background:var(--gr);border-color:var(--gr)}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 12px}.prog i{display:block;height:100%;background:var(--gr)}
+.view{flex:1;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,#fff,#eef0f3)}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tool{position:absolute;left:16px;top:16px;display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px}
+.tool span{padding:8px 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--mute)}.tool span.on{background:var(--ink);color:#fff}
+.hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(22,32,43,.85);color:#fff;font-size:13px;padding:8px 14px;border-radius:20px;white-space:nowrap}
+.side{width:360px;padding:20px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--bll);color:var(--bl)}
+h2{margin:0;font-size:26px}p{margin:0;font-size:14px;line-height:1.5;color:#2c3843}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;font-size:13px}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.note{background:var(--orl);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45}
+.q{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.opt{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;justify-content:space-between}.opt.ok{border-color:var(--gr);background:var(--grl);font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:10px;font-weight:700;font-size:14px;background:var(--ink);color:#fff}.btn.o{background:var(--or)}.btn.g{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.steps{display:flex;gap:6px;align-items:center;padding:12px 16px}.st{flex:1;height:6px;border-radius:3px;background:var(--gr)}.st.cur{background:var(--or)}.st.no{background:var(--line)}
+.tray{width:250px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.part{border:1.5px dashed #b9c2cc;border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center;background:#fafbfc}
+.part .ic{width:48px;height:48px;border-radius:10px;display:grid;place-items:center}.part b{font-size:14px}.part small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.toast{position:absolute;right:16px;top:16px;width:380px;background:#fff;border:1px solid #f3c2bd;border-left:5px solid var(--rd);border-radius:12px;padding:14px 16px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.toast>b{color:var(--rd);display:block;margin-bottom:4px}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:3px}.seg span{flex:1;text-align:center;padding:8px;font-size:13px;font-weight:700;border-radius:8px;color:var(--mute)}.seg span.on{background:#fff;color:var(--ink)}
+.scale{font-size:34px;font-weight:800}.scale small{font-size:16px;color:var(--mute);font-weight:600}
+.bar{height:12px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}.bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--gr),#e2a100)}
+.chk{font-size:13px;display:flex;flex-direction:column;gap:6px}.chk div{display:flex;gap:8px;align-items:center}
+/* bay */
+.full{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hud{position:absolute;background:rgba(255,255,255,.92);border-radius:14px;padding:14px 16px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.cps{display:flex;gap:6px;margin-top:8px}.cps i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:var(--line);color:var(--mute)}.cps i.ok{background:var(--gr);color:#fff}.cps i.nx{background:var(--or);color:#fff}
+.big{font-size:30px;font-weight:800}
+.arm{position:absolute;left:24px;bottom:24px;display:flex;gap:12px;align-items:stretch}
+.pill{background:var(--gr);color:#fff;border-radius:14px;padding:14px 20px;font-weight:800;font-size:20px;display:flex;align-items:center;gap:10px}
+.sticks{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:16px}
+.stk{width:108px;height:108px;border-radius:16px;background:rgba(22,32,43,.72);position:relative}.stk:before,.stk:after{content:'';position:absolute;background:rgba(255,255,255,.25)}.stk:before{left:50%;top:10px;bottom:10px;width:1px}.stk:after{top:50%;left:10px;right:10px;height:1px}
+.stk i{position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(255,255,255,.25)}.stk span{position:absolute;bottom:-20px;width:100%;text-align:center;font-size:12px;color:#fff;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.keys{position:absolute;right:24px;bottom:24px;display:flex;gap:8px}
+.k{background:rgba(255,255,255,.92);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600}.k b{display:inline-block;min-width:22px;padding:2px 6px;border-radius:5px;background:var(--ink);color:#fff;text-align:center;margin-right:6px}
+.safe{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(22,32,43,.75);color:#fff;font-size:12px;padding:6px 12px;border-radius:20px}
+/* gv */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.kpi{padding:18px}.kpi b{font-size:32px;display:block;margin-top:6px}.kpi span{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;color:var(--mute);font-weight:700;padding:12px 14px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.04em}td{padding:11px 14px;border-bottom:1px solid var(--line)}
+.ok{color:var(--gr);font-weight:700}.wip{color:#b7791f;font-weight:700}.no{color:#9aa4ae}
+.star{color:#e2a100;letter-spacing:1px}.star s{color:#d5dae0;text-decoration:none}
+.lbl{position:absolute;right:24px;bottom:24px;font-size:12px;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:8px;padding:4px 10px}
+
+.khu{display:flex;background:var(--line);border-radius:10px;padding:3px;margin-left:6px}.khu span{padding:7px 12px;font-size:13px;font-weight:700;border-radius:8px;color:var(--mute)}.khu span.on{background:#fff;color:var(--ink)}
+.cat{display:flex;flex-direction:column;gap:4px;padding:10px 6px;width:86px;border-right:1px solid var(--line);flex:none}.cat div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--mute);padding:8px 2px;border-radius:8px;text-align:center}.cat div i{width:22px;height:22px;border-radius:50%}.cat div.on{background:#eef7f3;color:var(--ink)}
+.fly{width:300px;padding:14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px;background:#fbfcfc;flex:none}
+.ws{flex:1;position:relative;background-color:#f9fafb;background-image:radial-gradient(#dfe3e8 1px,transparent 1px);background-size:22px 22px;padding:22px 26px;overflow:hidden}
+.blk{display:inline-flex;align-items:center;gap:6px;color:#fff;font-size:13.5px;font-weight:600;padding:9px 12px;border-radius:6px;position:relative;white-space:nowrap;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.blk.hat{border-radius:16px 16px 6px 6px;padding-top:12px}
+.blk .in{background:#fff;color:#222;border-radius:12px;padding:2px 9px;font-weight:700;font-size:12.5px}.blk .dd{background:rgba(0,0,0,.18);border-radius:12px;padding:2px 9px;font-weight:700;font-size:12.5px}
+.stack{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.stack .blk{margin-left:0}
+.ev{background:#e2a50a}.mv{background:#3d7ee6}.ln{background:#0f9d78}.sn{background:#2aa8cf}.ct{background:#ef8a22}.dp{background:#8a5cf6}
+.now{outline:3px solid #ffd54a;outline-offset:1px}
+.cblock{border-radius:6px;padding:0 0 0 14px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.right{width:600px;display:flex;flex-direction:column;gap:12px;padding:12px;border-left:1px solid var(--line);flex:none;background:#fff}
+.ctl{display:flex;gap:8px;align-items:center}.run{background:var(--gr)!important}.stop{background:var(--rd)!important}
+.bars{display:flex;gap:10px;align-items:flex-end;height:96px;padding:0 4px}.bars div{flex:1;height:100%;justify-content:flex-end;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mute);font-weight:700}.bars div i{width:100%;border-radius:5px 5px 0 0;background:#2b3640}
+.lcd{background:#0f1a14;color:#6dfc9f;font-family:ui-monospace,monospace;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.4}
+.tabs2{display:flex;gap:4px;position:absolute;right:16px;top:14px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:3px}.tabs2 span{padding:6px 12px;font-size:12.5px;font-weight:700;border-radius:7px;color:var(--mute)}.tabs2 span.on{background:var(--ink);color:#fff}
+</style>
+<body>
+
+<!-- 1 PHONG LINH KIEN -->
+<section class="s" id="s1">
+ <div class="top"><div class="logo"><i>✦</i>Xưởng STEAM Pascal</div>
+  <div class="tabs"><div class="tab on"><b>1</b>Phòng linh kiện</div><div class="tab lock"><b>2</b>Xưởng lắp ráp 🔒</div><div class="tab lock"><b>3</b>Bàn kiểm tra 🔒</div><div class="tab lock"><b>4</b>Phòng bay 🔒</div></div>
+  <div class="me">Học sinh 07 · 6G01<span>HS</span></div></div>
+ <div class="body">
+  <div class="card list"><div class="h">Linh kiện</div><div class="prog"><i style="width:37%"></i></div><div style="font-size:13px;color:var(--mute);margin:-6px 0 8px">Đã xong 3/8</div>
+   <div class="it"><span class="dot ok">✓</span>Khung</div><div class="it"><span class="dot ok">✓</span>Động cơ 8520</div><div class="it"><span class="dot ok">✓</span>Cánh A và B</div>
+   <div class="it on"><span class="dot" style="border-color:var(--bl)"></span>ESP32</div><div class="it"><span class="dot"></span>Cảm biến MPU6050</div><div class="it"><span class="dot"></span>Mạch MOSFET</div><div class="it"><span class="dot"></span>Mạch tăng áp</div><div class="it"><span class="dot"></span>Pin LiPo</div></div>
+  <div class="card view"><img src="3d_linhkien.png"><div class="tool"><span>Toàn bộ</span><span class="on">Tách rời</span><span>Tự xoay</span></div><div class="hint">Kéo để xoay · Cuộn để phóng to · Bấm vào linh kiện để xem</div></div>
+  <div class="card side"><span class="tag">Bộ não</span><h2>ESP32 DevKit V1</h2>
+   <p>Nhận sóng từ tay cầm, tính toán rồi điều khiển 4 động cơ để drone giữ thăng bằng.</p>
+   <dl class="kv"><dt>Thông số</dt><dd>Có WiFi, chạy 240 MHz</dd><dt>Nối vào</dt><dd>Nhận 5 V từ mạch tăng áp</dd><dt>Khối lượng</dt><dd>khoảng 10 g</dd></dl>
+   <div class="note">Tay cầm cũng dùng một chiếc ESP32. Hai chiếc nói chuyện với nhau bằng sóng ESP-NOW.</div>
+   <div class="q"><div class="h">Câu 1/2</div><b style="font-size:15px">Bộ phận nào nhận sóng từ tay cầm?</b>
+    <div class="opt ok">ESP32<span>✓ Đúng</span></div><div class="opt">MPU6050</div><div class="opt">Pin LiPo</div><div class="opt">Động cơ</div></div>
+   <div style="margin-top:auto;display:flex;justify-content:flex-end"><span class="btn o">Câu tiếp →</span></div></div>
+ </div><div class="lbl">Giao diện mẫu</div>
+</section>
+
+<!-- 2 XUONG LAP RAP -->
+<section class="s" id="s2">
+ <div class="top"><div class="logo"><i>✦</i>Xưởng STEAM Pascal</div>
+  <div class="tabs"><div class="tab ok"><b>✓</b>Phòng linh kiện</div><div class="tab on"><b>2</b>Xưởng lắp ráp</div><div class="tab lock"><b>3</b>Bàn kiểm tra 🔒</div><div class="tab lock"><b>4</b>Phòng bay 🔒</div></div>
+  <div class="me">Học sinh 07 · 6G01<span>HS</span></div></div>
+ <div class="card" style="margin:16px 16px 0;display:flex;align-items:center;gap:20px;padding:0 16px 0 20px">
+  <div style="min-width:330px"><div class="h">Bước 10/10</div><b style="font-size:17px">Gắn 4 cánh và 4 vòng bảo vệ</b></div>
+  <div class="steps" style="flex:1"><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st cur"></i></div>
+  <span class="btn g">Gợi ý</span></div>
+ <div class="body">
+  <div class="card tray"><div class="h">Khay linh kiện</div><p style="font-size:13px;color:var(--mute)">Kéo cánh vào chỗ màu xanh trên drone</p>
+   <div class="part"><div class="ic" style="background:var(--bll)"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 17C10 13 4 13 2 15c2 3 9 4 15 2zM17 17c7 4 13 4 15 2-2-3-9-4-15-2z" fill="#1f6fe0"/><circle cx="17" cy="17" r="3" fill="#1f6fe0"/></svg></div><div><b>Cánh A × 2</b><small>Quay thuận chiều kim đồng hồ</small></div></div>
+   <div class="part"><div class="ic" style="background:var(--orl)"><svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 17C10 21 4 21 2 19c2-3 9-4 15-2zM17 17c7-4 13-4 15-2-2 3-9 4-15 2z" fill="#ff7a1f"/><circle cx="17" cy="17" r="3" fill="#ff7a1f"/></svg></div><div><b>Cánh B × 2</b><small>Quay ngược chiều kim đồng hồ</small></div></div>
+   <div class="part" style="opacity:.45"><div class="ic" style="background:#f0f1f3">◯</div><div><b>Vòng bảo vệ × 4</b><small>Đã lắp</small></div></div>
+   <div style="margin-top:auto" class="seg"><span class="on">Theo hướng dẫn</span><span>Lắp tự do</span></div></div>
+  <div class="card view"><img src="3d_xuong.png" style="transform:scale(1.05)"><div class="tool"><span class="on">Xoay</span><span>Nhìn từ trên</span><span>Nhìn bên dưới</span></div>
+   <div class="toast"><b>Chưa đúng: cánh B không lắp vào góc này</b><p>Động cơ trước trái quay <b>thuận</b> chiều kim đồng hồ, nên phải dùng <b>cánh A</b>. Lắp nhầm thì cánh đẩy gió lên và drone lật.</p></div>
+   <div class="hint">Chỗ màu xanh là nơi cần gắn cánh</div></div>
+  <div class="card side" style="width:300px"><div class="h">Bàn cân</div><div class="scale">77,5 g <small>/ tối đa 80 g</small></div><div class="bar"><i style="width:96.8%"></i></div>
+   <p style="font-size:13px;color:var(--mute)">Quá 80 g thì drone không nhấc lên được.</p>
+   <div class="h" style="margin-top:8px">Các bước đã xong</div>
+   <div class="chk"><div><span class="ok">✓</span>1. Khung, đầu drone</div><div><span class="ok">✓</span>2. 4 động cơ</div><div><span class="ok">✓</span>3. 4 mạch MOSFET</div><div><span class="ok">✓</span>4. Dây động cơ</div><div><span class="ok">✓</span>5. ESP32</div><div><span class="ok">✓</span>6. Chân 27, 25, 4, 12</div><div><span class="ok">✓</span>7. MPU6050</div><div><span class="ok">✓</span>8. Tăng áp và tụ</div><div><span class="ok">✓</span>9. Pin</div><div><span style="color:var(--or);font-weight:700">●</span><b>10. Cánh và vòng bảo vệ</b></div></div></div>
+ </div><div class="lbl">Giao diện mẫu</div>
+</section>
+
+<!-- 3 PHONG BAY -->
+<section class="s" id="s3"><img class="full" src="3d_bay.png">
+ <div class="safe">Bay giỏi trên máy chưa chắc bay được ngoài sân. Luôn tập với thầy trước khi bay thật.</div>
+ <div class="hud" style="left:24px;top:24px;width:300px"><div class="h">Bài 3/6</div><div style="font-size:20px;font-weight:800;margin-top:2px">Bay ô vuông 3 × 3 m</div><p style="font-size:13px;margin-top:4px">Bay qua 4 cọc theo thứ tự rồi hạ cánh</p>
+  <div class="cps"><i class="ok">1</i><i class="ok">2</i><i class="nx">3</i><i>4</i></div><div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px"><span>Thời gian <b>00:41</b></span><span class="star">★★★</span></div></div>
+ <div class="hud" style="right:24px;top:24px;width:250px"><div class="h">Pin</div><div class="big">2:19</div><div class="bar" style="margin:6px 0 12px"><i style="width:77%;background:var(--gr)"></i></div>
+  <div class="h">Điều khiển bằng</div><div style="font-size:14px;font-weight:700;margin-top:4px">🎮 Tay cầm tự làm (USB)</div><div style="font-size:12px;color:var(--gr);font-weight:700;margin-top:2px">● Đang nhận sóng</div></div>
+ <div class="arm"><div class="pill">● ĐÃ MỞ KHÓA</div><div class="hud" style="position:static;padding:10px 16px"><div class="h">Độ cao</div><div class="big" style="font-size:24px">0,9 m</div></div><div class="hud" style="position:static;padding:10px 16px"><div class="h">Tốc độ</div><div class="big" style="font-size:24px">0,6 m/s</div></div></div>
+ <div class="sticks"><div class="stk"><i style="left:50%;top:44%"></i><span>Ga · Xoay</span></div><div class="stk"><i style="left:38%;top:36%"></i><span>Tiến · Ngang</span></div></div>
+ <div class="keys"><div class="k"><b>R</b>Đặt lại</div><div class="k"><b>C</b>Đổi camera</div><div class="k"><b>Esc</b>Tạm dừng</div></div>
+ <div class="lbl" style="bottom:150px">Giao diện mẫu</div>
+</section>
+
+<!-- 4 TRANG GIAO VIEN -->
+<section class="s" id="s4">
+ <div class="top"><div class="logo"><i>✦</i>Xưởng STEAM Pascal</div><div class="tabs"><div class="tab on">Học sinh</div><div class="tab">Tài khoản</div><div class="tab">Nội dung bài học</div></div><div class="me">Thầy Bằng<span style="background:var(--orl);color:var(--or)">GV</span></div></div>
+ <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;flex:1">
+  <div style="display:flex;align-items:center;gap:12px"><h2>Đội drone · tiến độ</h2><span class="tag" style="background:#f0f1f3;color:var(--mute)">Số liệu mẫu</span><div style="margin-left:auto;display:flex;gap:8px"><span class="btn g">Nhập danh sách CSV</span><span class="btn">Xuất CSV</span></div></div>
+  <div class="kpis"><div class="card kpi"><span>Học sinh</span><b>12</b></div><div class="card kpi"><span>Đã lắp xong drone</span><b>7</b></div><div class="card kpi"><span>Đạt bài 6 (ngày hội)</span><b>2</b></div><div class="card kpi"><span>Giờ tập trung bình / em</span><b>3,4 h</b></div></div>
+  <div class="card" style="overflow:hidden"><table><tr><th>Học sinh</th><th>Lớp</th><th>Linh kiện</th><th>Xưởng</th><th>Kiểm tra</th><th>Bài bay 1–6</th><th>Giờ tập</th><th>Lần cuối</th></tr>
+   <tr><td><b>Học sinh 01</b></td><td>6G01</td><td class="ok">8/8</td><td class="ok">Xong</td><td class="ok">Đạt</td><td class="star">★★★ ★★★ ★★☆ ★★☆ ★★★ ★☆☆</td><td>5,2 h</td><td>Hôm nay</td></tr>
+   <tr><td><b>Học sinh 02</b></td><td>6G01</td><td class="ok">8/8</td><td class="ok">Xong</td><td class="ok">Đạt</td><td class="star">★★★ ★★☆ ★★☆ ★☆☆ <s>☆☆☆ ☆☆☆</s></td><td>4,1 h</td><td>Hôm qua</td></tr>
+   <tr><td><b>Học sinh 03</b></td><td>6G02</td><td class="ok">8/8</td><td class="wip">Bước 7/10</td><td class="no">–</td><td class="star"><s>☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆</s></td><td>1,6 h</td><td>3 ngày trước</td></tr>
+   <tr><td><b>Học sinh 04</b></td><td>6G02</td><td class="wip">5/8</td><td class="no">–</td><td class="no">–</td><td class="star"><s>☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆</s></td><td>0,8 h</td><td>Tuần trước</td></tr>
+   <tr><td><b>Học sinh 05</b></td><td>7A1</td><td class="ok">8/8</td><td class="ok">Xong</td><td class="ok">Đạt</td><td class="star">★★★ ★★★ ★★★ ★★☆ ★★★ ★★☆</td><td>6,0 h</td><td>Hôm nay</td></tr>
+   <tr><td><b>Học sinh 06</b></td><td>7A1</td><td class="ok">8/8</td><td class="ok">Xong</td><td class="wip">3/4</td><td class="star"><s>☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆ ☆☆☆</s></td><td>2,3 h</td><td>Hôm qua</td></tr>
+  </table></div>
+ </div>
+</section>
+
+<!-- 5 ROBOT DO LINE -->
+<section class="s" id="s5">
+ <div class="top"><div class="logo"><i>✦</i>Xưởng STEAM Pascal</div><div class="khu"><span>Drone</span><span class="on">Robot dò line</span></div>
+  <div class="tabs"><div class="tab on">Lập trình</div><div class="tab">Bài tập</div><div class="tab">Chương trình của em</div></div><div class="me">Học sinh 07 · Đội robot<span>HS</span></div></div>
+ <div style="flex:1;display:flex;min-height:0">
+  <div class="cat"><div><i style="background:#e2a50a"></i>Sự kiện</div><div><i style="background:#3d7ee6"></i>Chuyển động</div><div class="on"><i style="background:#0f9d78"></i>Dò line</div><div><i style="background:#2aa8cf"></i>Cảm biến</div><div><i style="background:#ef8a22"></i>Điều khiển</div><div><i style="background:#d6455d"></i>Toán, biến</div><div><i style="background:#8a5cf6"></i>Hiển thị</div></div>
+  <div class="fly"><div class="h">Dò line</div>
+   <div class="blk ln">Khởi tạo dò line · tốc độ <span class="in">40</span></div>
+   <div class="blk ln">Hiệu chuẩn đen trắng</div>
+   <div class="blk ln">Dò line đến <span class="dd">ngã tư ▾</span></div>
+   <div class="blk ln">Dò line trong <span class="in">1000</span> ms</div>
+   <div class="blk ln">Rẽ <span class="dd">phải ▾</span> đến kênh <span class="dd">3 ▾</span></div>
+   <p style="font-size:12px;color:var(--mute);margin-top:4px">Kéo khối sang phải để ghép chương trình</p></div>
+  <div class="ws"><div class="tabs2"><span class="on">Khối</span><span>Python</span></div>
+   <div class="stack" style="margin-top:36px">
+    <div class="blk ev hat">khi bấm <b>▶ Chạy</b></div>
+    <div class="blk ln">Khởi tạo dò line · tốc độ <span class="in">40</span> trái <span class="in">100</span>% phải <span class="in">97</span>%</div>
+    <div class="blk ev">Chờ nhấn nút trên robot</div>
+    <div class="blk ln">Dò line đến <span class="dd">ngã tư ▾</span> đi qua <span class="in">200</span> ms</div>
+    <div class="blk ln now">Rẽ <span class="dd">phải ▾</span> tốc độ <span class="in">30</span> đến kênh <span class="dd">3 ▾</span></div>
+    <div class="blk ct">lặp lại <span class="in">2</span> lần</div>
+    <div class="cblock" style="border-left:14px solid #ef8a22">
+     <div class="blk ln">Dò line đến <span class="dd">nhánh trái ▾</span> đi qua <span class="in">150</span> ms</div>
+     <div class="blk dp">Hiện <span class="in">Qua nhánh</span> lên màn hình</div></div>
+    <div class="blk ct" style="padding:6px 22px;border-radius:0 0 6px 6px">&nbsp;</div>
+    <div class="blk ln">Rẽ <span class="dd">trái ▾</span> tốc độ <span class="in">30</span> đến kênh <span class="dd">2 ▾</span></div>
+    <div class="blk ln">Dò line trong <span class="in">1500</span> ms</div>
+    <div class="blk mv">Dừng động cơ</div>
+   </div>
+   <div class="lbl">Giao diện mẫu</div></div>
+  <div class="right"><div style="display:flex;align-items:center;gap:8px"><div><div class="h">Sa bàn</div><b style="font-size:15px">Sa bàn mẫu · 2400 × 1200 mm</b></div><div class="ctl" style="margin-left:auto"><span class="btn run">▶ Chạy</span><span class="btn stop">■ Dừng</span><span class="btn g">↺</span><span class="btn g">1×</span></div></div>
+   <svg viewBox="0 0 2400 1200" style="width:100%;border-radius:10px;border:1px solid var(--line);background:#fbfaf6">
+    <g fill="none" stroke="#111" stroke-width="30" stroke-linecap="square">
+     <rect x="200" y="150" width="2000" height="900"/><path d="M1200 150V1050M200 600H1200"/><path d="M1200 600C1500 600 1500 350 1800 350H2200"/><path d="M1700 1050V780H2200"/></g>
+    <rect x="60" y="960" width="220" height="180" fill="none" stroke="#1f9d55" stroke-width="10" stroke-dasharray="30 18"/><text x="70" y="1180" font-size="44" fill="#1f9d55" font-weight="700" font-family="Inter">XUẤT PHÁT</text>
+    <circle cx="1200" cy="600" r="70" fill="#1f9d55" fill-opacity=".18" stroke="#1f9d55" stroke-width="8"/><text x="1285" y="560" font-size="48" fill="#1f9d55" font-weight="700" font-family="Inter">A ✓</text>
+    <circle cx="2200" cy="350" r="70" fill="#ee6a24" fill-opacity=".14" stroke="#ee6a24" stroke-width="8"/><text x="2040" y="300" font-size="48" fill="#ee6a24" font-weight="700" font-family="Inter">B</text>
+    <rect x="1900" y="520" width="120" height="120" fill="#c9ced6" stroke="#8b96a3" stroke-width="6"/>
+    <path d="M200 1000V600H1190" fill="none" stroke="#1f9bff" stroke-width="16" stroke-opacity=".6"/>
+    <g transform="translate(1200 600) rotate(125)"><rect x="-90" y="-80" width="180" height="160" rx="22" fill="#2b3640"/><rect x="-110" y="-95" width="40" height="70" rx="8" fill="#555"/><rect x="70" y="-95" width="40" height="70" rx="8" fill="#555"/><g fill="#ffd54a"><circle cx="-60" cy="-150" r="11"/><circle cx="-30" cy="-150" r="11"/><circle cx="0" cy="-150" r="11"/><circle cx="30" cy="-150" r="11"/><circle cx="60" cy="-150" r="11"/></g><rect x="-75" y="-165" width="150" height="30" fill="none" stroke="#ffd54a" stroke-width="4"/><path d="M0 -40L30 10H-30Z" fill="#fff"/></g>
+   </svg>
+   <div style="display:flex;gap:14px"><div style="flex:1"><div class="h" style="margin-bottom:6px">Cảm biến xám (0–4095)</div>
+    <div class="bars"><div><i style="height:10%"></i>1 · 310</div><div><i style="height:62%"></i>2 · 2540</div><div><i style="height:86%"></i>3 · 3510</div><div><i style="height:22%"></i>4 · 880</div><div><i style="height:8%"></i>5 · 290</div></div></div>
+    <div style="width:200px;display:flex;flex-direction:column;gap:8px"><div class="h">Màn hình robot</div><div class="lcd">Qua nhánh<br>t = 12,4 s</div><div style="font-size:12px;color:var(--mute)">Siêu âm: <b>480 mm</b> · Nút: <b>chưa nhấn</b></div></div></div>
+   <div style="display:flex;gap:10px;font-size:13px"><span class="tag" style="background:var(--grl);color:var(--gr)">Điểm A ✓</span><span class="tag" style="background:#f0f1f3;color:var(--mute)">Điểm B</span><span style="margin-left:auto">Thời gian <b>00:12,4</b> / tối đa 01:30</span></div>
+   <div class="note" style="font-size:12px">Chương trình chỉ chạy trong mô phỏng. Muốn chạy robot thật, làm lại bằng phần mềm của robot theo bảng đối chiếu khối.</div>
+  </div></div>
+</section>
+</body></html>
