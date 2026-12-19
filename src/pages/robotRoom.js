@@ -4,6 +4,8 @@ import { generatePythonFromWorkspace, getSampleProgramJson } from '../robot/pyth
 import { createRobotSim } from '../robot/robotSim.js';
 import { createFieldView } from '../robot/fieldView.js';
 import { createRobotInterpreter } from '../robot/interpreter.js';
+import { createLineFollowerOps } from '../robot/lineFollower.js';
+import { openCalibrateModal } from '../ui/calibrateModal.js';
 import { ROBOT_CONFIG, ROBOT_SIM_NOTICE } from '../config/robot.js';
 
 const WS_STORAGE_KEY = 'xuong_steam_robot_ws_v1';
@@ -188,8 +190,15 @@ export function mountRobotRoom(container) {
   }
   loadSampleField();
 
+  const lineOps = createLineFollowerOps();
   const interpreter = createRobotInterpreter({
     sim,
+    lineOps,
+    onCalibrate: () =>
+      openCalibrateModal(document.body, sim, () => {
+        fieldView.draw();
+        updateUI();
+      }),
     onHighlight: (id) => workspace.highlightBlock(id),
     onFrame: () => {
       fieldView.draw();
