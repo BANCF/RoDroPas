@@ -1,0 +1,69 @@
+{
+  "trangThai": "Bản nháp chờ thầy Bằng duyệt (từ docs/03-noi-dung-bai-hoc.md)",
+  "baiBay": [
+    {
+      "id": "bai-1",
+      "so": 1,
+      "ten": "Cất và hạ cánh",
+      "yeuCau": "Bay lên trên 0,5 m rồi hạ cánh nhẹ",
+      "moTa3Sao": "Hạ cánh chậm hơn 0,5 m/s",
+      "ban": 1,
+      "mucTieuDoCaoM": 0.5,
+      "tocDo3SaoMs": 0.5,
+      "tocDo2SaoMs": 1.2
+    },
+    {
+      "id": "bai-2",
+      "so": 2,
+      "ten": "Đứng yên",
+      "yeuCau": "Giữ trong vòng tròn 1 m, cao 0,5–1,5 m, đủ 10 giây",
+      "moTa3Sao": "Không ra khỏi vòng lần nào",
+      "ban": 1,
+      "banKinhVongM": 0.5,
+      "doCaoMinM": 0.5,
+      "doCaoMaxM": 1.5,
+      "thoiGianGiay": 10
+    },
+    {
+      "id": "bai-3",
+      "so": 3,
+      "ten": "Bay ô vuông",
+      "yeuCau": "Bay qua 4 góc của ô 3 × 3 m theo thứ tự rồi hạ cánh",
+      "moTa3Sao": "Dưới 60 giây, không chạm đất",
+      "ban": 1,
+      "coc": [
+        { "so": 1, "x": -1.5, "z": 1.5 },
+        { "so": 2, "x": -1.5, "z": -1.5 },
+        { "so": 3, "x": 1.5, "z": -1.5 },
+        { "so": 4, "x": 1.5, "z": 1.5 }
+      ],
+      "banKinhNhanCocM": 0.6,
+      "thoiGian3SaoS": 60,
+      "thoiGian2SaoS": 90
+    },
+    {
+      "id": "bai-4",
+      "so": 4,
+      "ten": "Có gió",
+      "yeuCau": "Như bài 2, gió 1–3 m/s đổi hướng",
+      "moTa3Sao": "Không ra khỏi vòng",
+      "ban": 3
+    },
+    {
+      "id": "bai-5",
+      "so": 5,
+      "ten": "Mất sóng",
+      "yeuCau": "Đang bay thì máy tự cắt sóng: học sinh trả lời drone sẽ làm gì",
+      "moTa3Sao": "Trả lời đúng: động cơ dừng, drone rơi",
+      "ban": 3
+    },
+    {
+      "id": "bai-6",
+      "so": 6,
+      "ten": "Kịch bản ngày hội",
+      "yeuCau": "Cất cánh, đứng yên, bay một vòng ô 3 × 3 m, hạ cánh, trong 3 phút pin",
+      "moTa3Sao": "Xong dưới 2 phút, không chạm đất",
+      "ban": 3
+    }
+  ]
+}

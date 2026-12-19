@@ -1,0 +1,181 @@
+{
+  "trangThai": "Bản nháp chờ thầy Bằng duyệt (từ docs/03-noi-dung-bai-hoc.md)",
+  "linhKien": [
+    {
+      "id": "khung",
+      "ten": "Khung",
+      "tag3d": "khung",
+      "nhom": "Cấu trúc",
+      "vaiTro": "Giữ mọi thứ, có vòng bảo vệ cánh",
+      "thongSo": "Chữ X, 110 mm, in 3D",
+      "noiVao": "–",
+      "luuY": "Vòng màu cam ở phía trước để biết đầu drone",
+      "cauHoi": [
+        {
+          "hoi": "Drone nặng hơn bao nhiêu thì không nhấc lên được?",
+          "luaChon": ["40 g", "80 g", "200 g", "1 kg"],
+          "dapAn": 1
+        },
+        {
+          "hoi": "Vòng bảo vệ màu cam cho biết gì?",
+          "luaChon": ["Pin đầy", "Đầu drone", "Động cơ hỏng", "Đang khóa"],
+          "dapAn": 1
+        }
+      ]
+    },
+    {
+      "id": "dong-co",
+      "ten": "Động cơ 8520",
+      "tag3d": "dong-co",
+      "nhom": "Lực nâng",
+      "vaiTro": "Quay cánh tạo lực nâng",
+      "thongSo": "Động cơ 8520, 3,7 V",
+      "noiVao": "2 dây vào mạch MOSFET",
+      "luuY": "2 cái quay thuận, 2 cái quay ngược",
+      "cauHoi": [
+        {
+          "hoi": "Vì sao cần 2 động cơ quay thuận và 2 quay ngược?",
+          "luaChon": ["Cho đẹp", "Để thân drone không tự xoay tròn", "Để bay nhanh hơn", "Để tiết kiệm pin"],
+          "dapAn": 1
+        },
+        {
+          "hoi": "Động cơ quay sai chiều thì sửa thế nào?",
+          "luaChon": ["Thay động cơ", "Đổi 2 dây của nó cho nhau", "Đổi cánh", "Nạp lại code"],
+          "dapAn": 1
+        }
+      ]
+    },
+    {
+      "id": "canh",
+      "ten": "Cánh A và B",
+      "tag3d": "canh",
+      "nhom": "Lực nâng",
+      "vaiTro": "Đẩy gió xuống để nâng drone",
+      "thongSo": "Dài 65 mm",
+      "noiVao": "Gắn lên trục động cơ",
+      "luuY": "A cho động cơ quay thuận, B cho động cơ quay ngược",
+      "cauHoi": [
+        {
+          "hoi": "Cánh lắp đúng thì gió thổi về đâu?",
+          "luaChon": ["Lên trời", "Xuống đất", "Sang ngang", "Không có gió"],
+          "dapAn": 1
+        },
+        {
+          "hoi": "Động cơ trước trái quay thuận chiều kim đồng hồ dùng cánh nào?",
+          "luaChon": ["A", "B", "Loại nào cũng được", "Không cần cánh"],
+          "dapAn": 0
+        }
+      ]
+    },
+    {
+      "id": "esp32",
+      "ten": "ESP32",
+      "tag3d": "esp32",
+      "nhom": "Bộ não",
+      "vaiTro": "Bộ não: nhận sóng tay cầm, tính toán, điều khiển 4 động cơ",
+      "thongSo": "Có WiFi, chạy 240 MHz",
+      "noiVao": "Nhận 5 V từ mạch tăng áp",
+      "luuY": "Tay cầm cũng dùng một chiếc ESP32",
+      "cauHoi": [
+        {
+          "hoi": "Bộ phận nào nhận sóng từ tay cầm?",
+          "luaChon": ["ESP32", "MPU6050", "Pin", "Động cơ"],
+          "dapAn": 0
+        },
+        {
+          "hoi": "ESP32 trên drone lấy điện từ đâu?",
+          "luaChon": ["Thẳng từ pin", "Mạch tăng áp 5 V", "Từ tay cầm", "Từ động cơ"],
+          "dapAn": 1
+        }
+      ]
+    },
+    {
+      "id": "mpu6050",
+      "ten": "Cảm biến MPU6050",
+      "tag3d": "mpu6050",
+      "nhom": "Cảm biến",
+      "vaiTro": "Cảm nhận drone đang nghiêng thế nào",
+      "thongSo": "Đo gia tốc và tốc độ xoay 3 trục",
+      "noiVao": "SDA chân 21, SCL chân 22, nguồn 3V3",
+      "luuY": "Đặt giữa khung, đúng hướng mũi tên",
+      "cauHoi": [
+        {
+          "hoi": "Thiếu MPU6050 thì drone bị gì?",
+          "luaChon": ["Không nhận sóng", "Không biết mình đang nghiêng để tự cân bằng", "Không quay được cánh", "Hết pin nhanh"],
+          "dapAn": 1
+        },
+        {
+          "hoi": "Chân SDA của MPU6050 nối vào chân nào của ESP32?",
+          "luaChon": ["21", "22", "25", "34"],
+          "dapAn": 0
+        }
+      ]
+    },
+    {
+      "id": "mosfet",
+      "ten": "Mạch MOSFET",
+      "tag3d": "mosfet",
+      "nhom": "Điều khiển",
+      "vaiTro": "Công tắc điện tử: ESP32 bật tắt rất nhanh để chỉnh tốc độ động cơ",
+      "thongSo": "AO3400A, diode SS14, điện trở 10 kΩ",
+      "noiVao": "Chân G vào ESP32",
+      "luuY": "Diode bảo vệ MOSFET. Điện trở giữ động cơ tắt khi mới bật",
+      "cauHoi": [
+        {
+          "hoi": "Mạch MOSFET làm gì?",
+          "luaChon": ["Đo độ nghiêng", "Bật tắt động cơ theo lệnh ESP32", "Tăng điện áp", "Phát sóng"],
+          "dapAn": 1
+        },
+        {
+          "hoi": "Diode SS14 mắc thế nào với động cơ?",
+          "luaChon": ["Nối tiếp", "Song song, vạch trắng về pin dương", "Không cần diode", "Nối vào ESP32"],
+          "dapAn": 1
+        }
+      ]
+    },
+    {
+      "id": "tang-ap",
+      "ten": "Mạch tăng áp",
+      "tag3d": "tang-ap",
+      "nhom": "Nguồn điện",
+      "vaiTro": "Đổi 3,7 V của pin thành 5 V cho ESP32",
+      "thongSo": "Từ 1 A, kèm tụ 470 µF",
+      "noiVao": "Pin vào, 5 V ra ESP32",
+      "luuY": "Thiếu tụ thì ESP32 dễ tự khởi động lại khi tăng ga",
+      "cauHoi": [
+        {
+          "hoi": "Vì sao cần mạch tăng áp?",
+          "luaChon": ["ESP32 cần 5 V, pin chỉ có 3,7 V", "Để động cơ mạnh hơn", "Để sạc pin", "Để phát sóng xa"],
+          "dapAn": 0
+        },
+        {
+          "hoi": "Tụ 470 µF giúp gì?",
+          "luaChon": ["Tăng tốc độ", "Giữ điện ổn định để ESP32 không tự khởi động lại", "Làm nhẹ drone", "Không giúp gì"],
+          "dapAn": 1
+        }
+      ]
+    },
+    {
+      "id": "pin",
+      "ten": "Pin LiPo",
+      "tag3d": "pin",
+      "nhom": "Nguồn điện",
+      "vaiTro": "Cấp điện cho cả drone",
+      "thongSo": "LiPo 3,7 V 850 mAh",
+      "noiVao": "Mạch tăng áp và 4 mạch MOSFET",
+      "luuY": "Pin phồng thì bỏ. Thầy giữ và sạc pin",
+      "cauHoi": [
+        {
+          "hoi": "Pin bị phồng thì làm gì?",
+          "luaChon": ["Vẫn dùng", "Sạc lại cho đầy", "Bỏ, không sạc, báo thầy", "Ấn cho xẹp"],
+          "dapAn": 2
+        },
+        {
+          "hoi": "Ai giữ và sạc pin?",
+          "luaChon": ["Học sinh tự mang về", "Thầy", "Ai cũng được", "Không cần sạc"],
+          "dapAn": 1
+        }
+      ]
+    }
+  ]
+}

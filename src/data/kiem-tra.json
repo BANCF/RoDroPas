@@ -1,0 +1,9 @@
+{
+  "trangThai": "Bản nháp chờ thầy Bằng duyệt (từ docs/03-noi-dung-bai-hoc.md)",
+  "phepThu": [
+    { "so": 1, "lam": "Bật tay cầm khi công tắc khóa đang BẬT", "phaiThay": "Động cơ không quay" },
+    { "so": 2, "lam": "Đẩy ga lên rồi mới bật công tắc khóa", "phaiThay": "Động cơ không quay" },
+    { "so": 3, "lam": "Mở khóa đúng cách, cho động cơ quay, gạt công tắc sang TẮT", "phaiThay": "Dừng ngay" },
+    { "so": 4, "lam": "Cho động cơ quay, bấm \"Tắt tay cầm\"", "phaiThay": "Dừng trong khoảng nửa giây" }
+  ]
+}

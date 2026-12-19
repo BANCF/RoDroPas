@@ -1,0 +1,15 @@
+{
+  "trangThai": "Bản nháp chờ thầy Bằng duyệt (từ docs/03-noi-dung-bai-hoc.md)",
+  "buoc": [
+    { "so": 1, "viec": "Đặt khung, xác định đầu drone", "kiemTra": "Bấm vào phía trước của khung" },
+    { "so": 2, "viec": "Lắp 4 động cơ vào 4 góc", "kiemTra": "Chọn đúng động cơ thuận/ngược cho từng góc" },
+    { "so": 3, "viec": "Gắn 4 mạch MOSFET lên 4 tay đòn", "kiemTra": "Kéo vào ô" },
+    { "so": 4, "viec": "Nối 2 dây mỗi động cơ vào mạch MOSFET", "kiemTra": "Nối dây bằng cách kéo" },
+    { "so": 5, "viec": "Lắp ESP32 lên giữa khung", "kiemTra": "Đầu USB hướng ra sau" },
+    { "so": 6, "viec": "Nối chân G của 4 mạch MOSFET vào chân 27, 25, 4, 12", "kiemTra": "Kéo dây vào đúng chân" },
+    { "so": 7, "viec": "Gắn MPU6050 dưới ESP32, nối SDA 21, SCL 22, 3V3, GND", "kiemTra": "Hướng mũi tên trùng đầu drone" },
+    { "so": 8, "viec": "Lắp mạch tăng áp và tụ 470 µF, nối 5 V vào VIN", "kiemTra": "Kéo dây" },
+    { "so": 9, "viec": "Buộc pin dưới bụng, chính giữa", "kiemTra": "Đặt trùng tâm" },
+    { "so": 10, "viec": "Gắn 4 cánh và 4 vòng bảo vệ", "kiemTra": "Đúng cánh A/B cho từng động cơ" }
+  ]
+}
